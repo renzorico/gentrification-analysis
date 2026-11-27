@@ -56,4 +56,6 @@ python src/export_story.py   # data/processed -> story/data.js
 python src/build_story.py    # story/src/* + vendor + data -> story/index.html
 python -m http.server 8791 --directory story   # preview at http://localhost:8791
 ```
+Artifact variant (D3 from cdnjs, `data.json` beside the page, charts drawn at rest): `python src/build_story.py --artifact` -> `story/artifact/`. Published privately at https://claude.ai/artifact/UmAeF4kMYn6xk5cYu6Es5a
+
 Design: dark scroll-snapped data story (`story/src/tokens.css`, `story/src/helpers.js`).

@@ -1,0 +1,662 @@
+<title>The Matcha Index</title>
+<style>
+/* Master plan. One topic per screen. Every screen stacks the same blocks with the same gaps:
+   title, explanation, optional strip, centred legend, chart filling the rest edge to edge.
+   All text starts at the same left edge (--gutter). */
+:root {
+  color-scheme: dark;
+  --page: #0f0f0e; --raised: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.1);
+  --gutter: clamp(16px, 4vw, 56px);
+  --bar-h: 44px;
+  --gap-title: 12px;
+  --gap-block: 24px;
+  --pad-top: 40px;
+  --pad-bottom: 32px;
+}
+* { box-sizing: border-box; }
+html { background: var(--page); }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--muted); font: 12px system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+canvas { display: block; }
+
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: var(--bar-h); padding: 6px var(--gutter); font-size: 13px; color: var(--ink-2); background: var(--page); border-bottom: 1px solid var(--grid); }
+.banner .note { flex: 1 1 240px; min-width: 0; }
+.banner b { color: var(--ink); font-weight: 600; }
+.banner button, .zoom-bar button { background: transparent; color: var(--ink); border: 1px solid var(--muted); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.banner button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.zoom-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 0 var(--gutter) 8px; font-size: 13px; color: var(--muted); }
+.zoom-bar button { min-width: 32px; height: 32px; background: var(--page); }
+.zoom-bar button:hover { border-color: var(--ink); }
+
+.wrap { padding: 0 var(--gutter); }
+.screen { display: flex; flex-direction: column; gap: var(--gap-block); padding: var(--pad-top) 0 var(--pad-bottom); margin-top: 56px; }
+.fill { position: relative; width: 100%; }
+.screen[hidden] { display: none; }
+
+.hero { justify-content: center; margin-top: 0; padding-inline: var(--gutter); }
+.eyebrow { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 16px; }
+h1 { font-size: clamp(40px, 7.4vw, 92px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; margin: 0; }
+.lede { font-size: clamp(17px, 2vw, 21px); color: var(--ink-2); max-width: 56ch; margin: 24px 0 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px; margin: 48px 0 0; padding: 24px 0 0; border-top: 1px solid var(--grid); }
+.stat b { display: block; font-size: clamp(28px, 3.4vw, 42px); font-weight: 600; letter-spacing: -.025em; line-height: 1.1; }
+.stat span { font-size: 13px; color: var(--muted); }
+
+/* The title sets the box width; the explanation is justified to both edges of it. */
+.head { width: fit-content; min-width: min(100%, 680px); max-width: min(100%, 920px); }
+h2 { font-size: clamp(26px, 3vw, 40px); line-height: 1.1; letter-spacing: -.025em; font-weight: 650; margin: 0; }
+.sub { width: 0; min-width: 100%; margin: var(--gap-title) 0 0; color: var(--ink-2); text-align: justify; hyphens: auto; }
+details.how { margin-top: 8px; font-size: 13px; color: var(--muted); width: 0; min-width: 100%; }
+details.how summary { cursor: pointer; padding: 4px 0; }
+details.how summary:hover { color: var(--ink-2); }
+details.how p { margin: 4px 0 0; color: var(--ink-2); text-align: justify; hyphens: auto; }
+
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 0; padding: 0; font-size: 13px; color: var(--ink-2); list-style: none; }
+.legend li { display: flex; align-items: center; gap: 7px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.legend button { all: unset; display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--grid); }
+.legend button:hover, .legend button:focus-visible { border-color: var(--muted); color: var(--ink); }
+.legend button[aria-pressed="true"] { background: var(--raised); color: var(--ink); border-color: var(--muted); }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.4; color: var(--ink-2); max-width: 280px; opacity: 0; transition: opacity .08s; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+#tip b { display: block; color: var(--ink); font-weight: 600; }
+
+.lift-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 24px; }
+.view-switch { display: flex; border: 1px solid var(--axis); border-radius: 999px; padding: 2px; }
+.view-switch button { all: unset; cursor: pointer; padding: 3px 14px; border-radius: 999px; font-size: 13px; color: var(--ink-2); }
+.view-switch button:hover { color: var(--ink); }
+.view-switch button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.view-switch button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+
+.galaxy { background: radial-gradient(ellipse at center, #161615 0%, var(--page) 70%); }
+.galaxy .label { position: absolute; transform: translate(-50%, -50%); font-size: 13px; font-weight: 600; color: var(--ink); pointer-events: none; text-shadow: 0 0 6px var(--page), 0 0 12px var(--page), 0 0 2px var(--page); white-space: nowrap; transition: opacity .15s; }
+
+.seg-rows { display: flex; flex-direction: column; gap: 12px; height: 100%; }
+.seg-row { display: flex; flex-direction: column; gap: 4px; flex: 1 1 0; min-height: 56px; font-size: 13px; color: var(--ink-2); }
+.seg-row > span { padding-left: var(--gutter); font-weight: 600; color: var(--ink); }
+.seg { display: flex; gap: 2px; flex: 1 1 0; min-height: 30px; transition: clip-path 1.1s cubic-bezier(.65, 0, .35, 1); }
+.seg-rows.waiting .seg { clip-path: inset(0 100% 0 0); }
+.seg div { display: flex; align-items: center; padding-left: 10px; color: #fff; font-size: 13px; font-weight: 500; overflow: hidden; white-space: nowrap; min-width: 0; }
+.seg div:first-child { padding-left: var(--gutter); }
+
+.years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); overflow-x: auto; }
+.year { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 20px; border-right: 1px solid var(--axis); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.year:first-child { padding-left: 0; }
+.year:last-child { border-right: 0; }
+.year .swatch { width: 100%; height: 6px; border-radius: 3px; }
+.year .big { font-size: 24px; line-height: 1; letter-spacing: -.02em; color: var(--ink); font-weight: 600; }
+
+.examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 32px; overflow-y: auto; }
+.examples h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.examples h3 i { width: 10px; height: 10px; border-radius: 3px; }
+.examples blockquote { margin: 0 0 16px; padding-left: 12px; border-left: 2px solid var(--axis); font-size: 14px; color: var(--ink-2); }
+
+.rail { display: flex; flex: 1 1 auto; align-items: center; }
+.pipeline { list-style: none; width: 100%; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); counter-reset: step; }
+.pipeline li { position: relative; counter-increment: step; border-top: 1px solid var(--axis); padding: 30px 24px 0 0; font-size: 14px; color: var(--ink-2); }
+.pipeline li::before { content: counter(step); position: absolute; top: -14px; left: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--page); border: 1px solid var(--muted); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pipeline b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+.endnote { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 48px; padding-top: 16px; border-top: 1px solid var(--grid); font-size: 13px; color: var(--muted); }
+.endnote p, .endnote footer { margin: 0; }
+.endnote footer { text-align: right; }
+
+@keyframes float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0, -4px); } }
+.float { animation: float 7s ease-in-out infinite; }
+@keyframes halo { 0%, 100% { opacity: .16; } 50% { opacity: .34; } }
+.halo { animation: halo 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .float { animation: none; } .halo { animation: none; } .seg { transition: none; } }
+
+@media (max-width: 1000px) { .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 40px; } }
+@media (max-width: 600px) {
+  .pipeline { grid-template-columns: minmax(0, 1fr); }
+  .endnote { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .endnote footer { text-align: left; }
+  .year { padding: 0 12px; }
+}
+/* Screen mode: each topic fills the window and scrolling stops on it. */
+@media (min-width: 900px) and (min-height: 640px) {
+  html { scroll-snap-type: y mandatory; scroll-padding-top: var(--bar-h); }
+  .banner { position: sticky; top: 0; z-index: 5; flex-wrap: nowrap; height: var(--bar-h); }
+  .banner .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .banner button { flex: none; }
+  .screen { height: calc(100svh - var(--bar-h)); margin-top: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+  .fill { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .zoom-bar { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; padding: 0; }
+}
+
+/* Page-specific additions (same tokens, no one-off spacing). */
+.fill svg path.area { transition: opacity .15s; }
+.ramp { display: flex; align-items: center; gap: 8px; }
+.ramp i { width: 22px; }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--page); }
+@media (min-width: 900px) and (min-height: 640px) { .banner { top: env(safe-area-inset-top, 0px); } }
+</style>
+<div class="banner" id="banner"><span class="note"><b>The Matcha Index.</b> Trend shops vs traditional shops, per neighbourhood, in four cities. Open data, November 2026.</span></div>
+<main>
+
+<section class="screen hero wrap" aria-labelledby="hero-title">
+  <p class="eyebrow" style="margin:0">A data analytics class project</p>
+  <div>
+    <h1 id="hero-title"></h1>
+    <p class="lede" id="hero-lede"></p>
+  </div>
+  <div class="stats" id="stats"></div>
+</section>
+
+<section class="screen" aria-labelledby="map-title">
+  <div class="wrap"><div class="head"><h2 id="map-title"></h2>
+    <p class="sub">Each area is coloured by its Matcha Index: trend places (specialty coffee, pilates, yoga, brunch, organic, vegan, coworking) as a share of trend plus traditional ones (bars, bakeries, markets, taquerías, hardware stores). Same colour scale in every city. Hover for counts.</p>
+    <details class="how"><summary>How is this made?</summary><p>Places come from Overture Maps (release 2026-11-18). Each one is classified by category and name; chains are excluded from "traditional". Areas with fewer than 30 classified places are drawn dark and left out of every statistic.</p></details></div></div>
+  <div class="wrap lift-controls">
+    <div class="view-switch" id="city-switch" role="group" aria-label="City"></div>
+    <ul class="legend" id="map-legend"></ul>
+  </div>
+  <div id="map" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="bcn-title">
+  <div class="wrap"><div class="head"><h2 id="bcn-title"></h2>
+    <p class="sub">One dot per barri; size is the number of classified places. Global North expats are non-Spanish nationals from Northern, Western and Southern Europe, North America and Australia/NZ, from the 2026 municipal register.</p></div></div>
+  <div class="wrap"><ul class="legend" id="bcn-legend"></ul></div>
+  <div id="bcn-scatter" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="who-title">
+  <div class="wrap"><div class="head"><h2 id="who-title"></h2>
+    <p class="sub">Correlation between each group's share of residents and the Matcha Index across Barcelona's barris, after removing the effect of distance to Plaça Catalunya. Above zero: more of that group, more trend shops.</p>
+    <details class="how"><summary>How is this made?</summary><p>Partial Spearman correlation: both variables are ranked, the linear effect of the ranked distance to the centre is removed from each, and the residuals are correlated. n = 56 barris with at least 30 classified places.</p></details></div></div>
+  <div class="wrap"><ul class="legend" id="who-legend"></ul></div>
+  <div id="who" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="cdmx-title">
+  <div class="wrap"><div class="head"><h2 id="cdmx-title"></h2>
+    <p class="sub">The Mexican census has no foreign-born counts below municipality level, so here the wealthy newcomers are proxied by entire-home Airbnb listings per 100 occupied homes. One dot per 1.5 km cell; the x axis is logarithmic.</p></div></div>
+  <div class="wrap"><ul class="legend" id="cdmx-legend"></ul></div>
+  <div id="cdmx-scatter" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="control-title">
+  <div class="wrap"><div class="head"><h2 id="control-title"></h2>
+    <p class="sub">Trend shops, expats and Airbnbs all crowd into city centres, so part of any link is just centrality. Each line goes from the raw correlation (hollow dot) to the one left after controlling for distance to the centre (solid dot).</p></div></div>
+  <div class="wrap"><ul class="legend" id="control-legend"></ul></div>
+  <div id="control" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="med-title">
+  <div class="wrap"><div class="head"><h2 id="med-title"></h2>
+    <p class="sub">Medellín has no Airbnb snapshot and no published foreign residents by area, so this one is descriptive: the Matcha Index of each comuna, highest first. It matches the city's own story of El Poblado and Laureles.</p></div></div>
+  <div id="med" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="how-title">
+  <div class="wrap"><div class="head"><h2 id="how-title">How it was made, and what it cannot say.</h2>
+    <p class="sub">Every input is open data and every step is a script in the repository. These are correlations between areas: they show where trend shops and wealthy newcomers meet, not which one brings the other.</p></div></div>
+  <div class="wrap rail">
+    <ol class="pipeline">
+      <li><b>Places</b>Overture Maps POIs for each city, open only.</li>
+      <li><b>Classify</b>Trend vs traditional, by category and name; chains out.</li>
+      <li><b>Areas</b>Barris, UPZs, comunas, or a 1.5 km grid in CDMX.</li>
+      <li><b>People</b>Municipal register, INEGI census 2020, Inside Airbnb.</li>
+      <li><b>Correlate</b>Spearman across areas with 30+ classified places.</li>
+      <li><b>Control</b>Partial correlation, removing distance to the centre.</li>
+    </ol>
+  </div>
+  <div class="wrap"><div class="endnote"><p id="caveat"></p><footer>Overture Maps 2026-11-18 · Open Data BCN · INEGI · Inside Airbnb</footer></div></div>
+</section>
+
+</main>
+<div id="tip" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+"use strict";
+fetch("data.json")
+  .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); })
+  .then(data => { window.DATA = data; startStory(); })
+  .catch(() => {
+    document.querySelector("#banner .note").textContent = "The data for this page could not be loaded. Reload the page to try again.";
+  });
+function startStory() {
+/* data-story-design helpers. Paste into the page script after D3 and your DATA are loaded.
+   Needs: <div id="tip" role="status"></div>, .screen sections and .fill chart containers from tokens.css. */
+
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SCREEN_MODE = "(min-width: 900px) and (min-height: 640px)"; // must match the media query in tokens.css
+const MOTION_MS = 1200; // one duration for every entrance
+const REVEAL_RATIO = 0.3; // chart must be this visible before its entrance starts
+const PAGE_LOCK_MS = 750, WHEEL_QUIET_MS = 160, WHEEL_MIN_DELTA = 4, NEW_GESTURE_RATIO = 1.6;
+
+const widthOf = el => el.getBoundingClientRect().width;
+/* In screen mode a chart fills the room left in its screen; below that it uses the fallback height. */
+const heightOf = (root, fallback) => (matchMedia(SCREEN_MODE).matches ? Math.max(root.clientHeight, 200) : fallback);
+/* Same value as --gutter, in pixels, so chart text lines up with page text. */
+const insetOf = () => Math.max(16, Math.min(56, innerWidth * 0.04));
+
+/* ---------- Tooltip ---------- */
+const tip = document.getElementById("tip");
+function showTip(event, html) {
+  tip.innerHTML = html;
+  tip.style.opacity = 1;
+  const margin = 14, box = tip.getBoundingClientRect();
+  const x = Math.min(event.clientX + margin, innerWidth - box.width - 8);
+  const y = event.clientY + margin + box.height > innerHeight ? event.clientY - box.height - margin : event.clientY + margin;
+  tip.style.left = `${Math.max(8, x)}px`;
+  tip.style.top = `${y}px`;
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+/* ---------- Legend (static swatches; make buttons yourself when a legend filters) ---------- */
+function setLegend(id, items) {
+  document.getElementById(id).innerHTML = items.map(([label, color]) => `<li><i style="background:${color}"></i>${label}</li>`).join("");
+}
+
+/* ---------- Reveal once, when the chart is on screen ---------- */
+const revealed = new Set(), revealWatchers = new Map();
+const isWaiting = () => false; // artifact: charts complete at rest
+function revealOnView(key, root, start) {
+  if (revealWatchers.has(key)) revealWatchers.get(key).disconnect();
+  const watcher = new IntersectionObserver(entries => {
+    if (entries[0].intersectionRatio < REVEAL_RATIO) return;
+    watcher.disconnect();
+    revealed.add(key);
+    start();
+  }, { threshold: [REVEAL_RATIO] });
+  revealWatchers.set(key, watcher);
+  watcher.observe(root);
+}
+/* Left-to-right wipe for area charts. Draw the chart inside a <g> with clip-path = the returned value. */
+function wipeClip(svg, key, root, W, H) {
+  const id = `${key}-clip`;
+  const rect = svg.append("clipPath").attr("id", id).append("rect").attr("height", H).attr("width", isWaiting(key) ? 0 : W);
+  if (isWaiting(key)) revealOnView(key, root, () => rect.transition().duration(MOTION_MS).ease(d3.easeCubicInOut).attr("width", W));
+  return `url(#${id})`;
+}
+
+/* ---------- Wheel pager: one gesture moves exactly one screen ---------- */
+let pageLockedUntil = 0, lastWheelAt = 0, lastWheelDelta = 0;
+addEventListener("wheel", event => {
+  if (!matchMedia(SCREEN_MODE).matches || event.ctrlKey || event.metaKey) return; // ctrl/cmd = zoom, leave it alone
+  const inner = event.target.closest && event.target.closest(".examples"); // add selectors of inner scroll areas here
+  if (inner && inner.scrollHeight > inner.clientHeight) return;
+  event.preventDefault();
+  const now = performance.now(), delta = Math.abs(event.deltaY);
+  const newGesture = now - lastWheelAt > WHEEL_QUIET_MS || delta > lastWheelDelta * NEW_GESTURE_RATIO;
+  lastWheelAt = now; lastWheelDelta = delta;
+  if (now < pageLockedUntil || !newGesture || delta < WHEEL_MIN_DELTA) return;
+  const screens = [...document.querySelectorAll(".screen:not([hidden])")];
+  const barHeight = document.getElementById("banner").offsetHeight;
+  const tops = screens.map(el => Math.abs(el.getBoundingClientRect().top - barHeight));
+  const current = tops.indexOf(Math.min(...tops));
+  const target = screens[Math.max(0, Math.min(screens.length - 1, current + Math.sign(event.deltaY)))];
+  pageLockedUntil = now + PAGE_LOCK_MS;
+  target.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth" });
+}, { passive: false });
+
+/* ---------- Drawing loop ---------- */
+/* Charts write their own titles and legends, which changes the room left for them, so draw twice. */
+function drawAll(drawCharts) {
+  drawCharts();
+  drawCharts();
+}
+let lastWidth = innerWidth, lastHeight = innerHeight, resizeTimer;
+function redrawOnResize(drawCharts) {
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (innerWidth !== lastWidth || innerHeight !== lastHeight) { lastWidth = innerWidth; lastHeight = innerHeight; drawAll(drawCharts); }
+    }, 180);
+  });
+}
+
+/* The Matcha Index story. Reads window.DATA (built by src/export_story.py). */
+
+const SLOTS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9"];
+const POSITIVE = "#3987e5", NEGATIVE = "#e66767";
+const RAMP = ["#0d2444", "#104281", "#256abf", "#6da7ec", "#f2f8ff"];
+const NO_DATA = "#1a1a19", GRID = "#2c2c2a", AXIS = "#383835", PAGE = "#0f0f0e";
+const INK = "#f0efec", INK_2 = "#c3c2b7";
+const INDEX_MAX = 0.35; // shared colour scale across cities
+const CITY_ORDER = ["bcn", "cdmx", "bogota", "medellin"];
+const CITY_COLOR = Object.fromEntries(CITY_ORDER.map((key, i) => [key, SLOTS[i]])); // entity, not rank
+const fmt = d3.format(",");
+const f2 = d3.format(".2f");
+const signed = value => (value >= 0 ? "+" : "−") + f2(Math.abs(value));
+
+const correlation = (city, variable) => DATA[city].correlations.find(row => row.variable === variable);
+const reliableFeatures = city => DATA[city].geo.features.filter(f => f.properties.reliable && f.properties.index !== null);
+const shortName = name => (name || "").replace(/^Comuna \d+ - /, "").replace(/^UPZ /, "");
+
+const BCN_EXPAT = correlation("bcn", "Global North expat share (2026)");
+const CDMX_AIRBNB = correlation("cdmx", "Entire-home Airbnbs per 100 dwellings (2026)");
+const BOGOTA_AIRBNB = correlation("bogota", "Entire-home Airbnbs per km2 (2026)");
+
+/* ---------- Shared SVG bits ---------- */
+function newSvg(root, W, H, label) {
+  return d3.select(root).append("svg").attr("width", W).attr("height", H).attr("role", "img").attr("aria-label", label);
+}
+function haloText(selection) {
+  return selection.attr("fill", INK_2).style("font-size", "13px").style("paint-order", "stroke")
+    .style("stroke", PAGE).style("stroke-width", "4px").style("stroke-linejoin", "round");
+}
+/* Place labels next to points; skip candidates whose box overlaps an earlier label or leaves the plot. */
+function placeLabels(group, items, bounds) {
+  const placed = [];
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const candidates = [[1, -1], [-1, -1], [1, 1], [-1, 1]];
+  items.forEach(item => {
+    for (const [dx, dy] of candidates) {
+      const text = haloText(group.append("text"))
+        .attr("x", item.x + dx * (item.r + 4)).attr("y", item.y + dy * (item.r + 2) + (dy > 0 ? 10 : 0))
+        .attr("text-anchor", dx > 0 ? "start" : "end").text(item.text);
+      const box = text.node().getBBox();
+      const inside = box.x >= bounds.left && box.x + box.width <= bounds.right && box.y >= bounds.top;
+      if (inside && !placed.some(other => overlaps(box, other))) { placed.push(box); return; }
+      text.remove();
+    }
+  });
+}
+
+/* ---------- Hero ---------- */
+function drawHero() {
+  const totalPlaces = d3.sum(CITY_ORDER, key => DATA[key].n_trend + DATA[key].n_traditional);
+  const areasCompared = d3.sum(CITY_ORDER, key => DATA[key].n_reliable);
+  document.getElementById("hero-title").textContent = `More expats, more matcha: ρ = ${f2(BCN_EXPAT.spearman_rho)}.`;
+  document.getElementById("hero-lede").textContent =
+    "Across Barcelona's barris, the share of Global North expats tracks the share of specialty coffee, pilates and brunch over bars, bakeries and markets. Then we tried Mexico City, Bogotá and Medellín.";
+  document.getElementById("stats").innerHTML = [
+    ["4", "cities"], [fmt(totalPlaces), "places classified"], [fmt(areasCompared), "neighbourhoods compared"],
+    [f2(BCN_EXPAT.spearman_rho), "Barcelona expat correlation"],
+  ].map(([value, label]) => `<div class="stat"><b>${value}</b><span>${label}</span></div>`).join("");
+}
+
+/* ---------- Map ---------- */
+let mapCity = "bcn";
+const colorOf = d3.scaleQuantize().domain([0, INDEX_MAX]).range(RAMP);
+
+function drawCitySwitch() {
+  const root = document.getElementById("city-switch");
+  root.innerHTML = CITY_ORDER.map(key =>
+    `<button type="button" data-city="${key}" aria-pressed="${key === mapCity}">${DATA[key].name}</button>`).join("");
+  root.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
+    mapCity = button.dataset.city;
+    drawCitySwitch();
+    drawMap();
+  }));
+}
+
+function drawMap() {
+  const root = document.getElementById("map");
+  root.innerHTML = "";
+  const city = DATA[mapCity];
+  const W = widthOf(root), H = heightOf(root, 420), inset = insetOf();
+  // Plate carree stretched by cos(latitude) so shapes keep their proportions without
+  // depending on ring winding order (d3.geoPath on spherical coordinates does).
+  const lat0 = d3.mean(city.geo.features, f => d3.geoCentroid(f)[1]) * Math.PI / 180;
+  const flat = {
+    type: "FeatureCollection",
+    features: city.geo.features.map(f => ({ ...f, geometry: flattenGeometry(f.geometry, Math.cos(lat0)) })),
+  };
+  const projection = d3.geoIdentity().reflectY(true).fitExtent([[inset, 8], [W - inset, H - 8]], flat);
+  const path = d3.geoPath(projection);
+  const svg = newSvg(root, W, H, `Map of ${city.name} coloured by Matcha Index per ${city.unit}`);
+  const shapes = svg.append("g").selectAll("path").data(flat.features).join("path")
+    .attr("d", path)
+    .attr("fill", f => (f.properties.reliable ? colorOf(f.properties.index) : NO_DATA))
+    .attr("stroke", PAGE).attr("stroke-width", 0.8);
+  if (isWaiting("map")) {
+    shapes.attr("opacity", 0);
+    revealOnView("map", root, () => shapes.transition().duration(MOTION_MS).delay((_, i) => i * 2).attr("opacity", 1));
+  }
+  shapes.on("pointermove", function (event, f) {
+    const p = f.properties;
+    shapes.attr("opacity", d => (d === f ? 1 : 0.25));
+    d3.select(this).raise().attr("stroke", INK).attr("stroke-width", 1.5);
+    const title = p.name ? shortName(p.name) : `${city.unit}`;
+    const value = p.reliable ? `Matcha Index ${f2(p.index)}` : "Too few places to score";
+    showTip(event, `<b>${title}</b>${value}<br>${fmt(p.trend)} trend · ${fmt(p.traditional)} traditional`);
+  }).on("pointerleave", function () {
+    shapes.attr("opacity", 1).attr("stroke", PAGE).attr("stroke-width", 0.8);
+    hideTip();
+  });
+
+  const thresholds = colorOf.thresholds();
+  const bins = RAMP.map((color, i) => {
+    const low = i === 0 ? 0 : thresholds[i - 1], high = thresholds[i];
+    const label = i === 0 ? `< ${f2(high)}` : i === RAMP.length - 1 ? `≥ ${f2(low)}` : `${f2(low)}–${f2(high)}`;
+    return [label, color];
+  });
+  setLegend("map-legend", [...bins, ["too few places", NO_DATA]]);
+
+  const scored = reliableFeatures(mapCity).map(f => f.properties);
+  const top = d3.greatest(scored, p => p.index);
+  const median = d3.median(scored, p => p.index);
+  const who = top.name ? shortName(top.name) : `the top ${city.unit}`;
+  document.getElementById("map-title").textContent =
+    `${city.name}: ${who} scores ${f2(top.index)}, ${d3.format(".1f")(top.index / median)}x the median ${city.unit}.`;
+}
+
+function flattenGeometry(geometry, stretch) {
+  const ring = coords => coords.map(([x, y]) => [x * stretch, y]);
+  if (geometry.type === "Polygon") return { type: "Polygon", coordinates: geometry.coordinates.map(ring) };
+  if (geometry.type === "MultiPolygon") return { type: "MultiPolygon", coordinates: geometry.coordinates.map(p => p.map(ring)) };
+  return geometry;
+}
+
+/* ---------- Scatter (one dot per area) ---------- */
+function drawScatter({ id, city, field, scaleX, xValue, xLabel, xTicks, xTickFormat, fallback }) {
+  const root = document.getElementById(id);
+  root.innerHTML = "";
+  const W = widthOf(root), H = heightOf(root, fallback), inset = insetOf();
+  const plot = { left: inset + 44, right: W - inset - 8, top: 30, bottom: H - 46 };
+  const points = reliableFeatures(city).map(f => f.properties).filter(p => p[field] !== null)
+    .map(p => ({ ...p, xv: xValue(p[field]) }));
+  const x = scaleX.domain([d3.min(points, p => p.xv), d3.max(points, p => p.xv)]).range([plot.left, plot.right]).nice();
+  const y = d3.scaleLinear().domain([0, d3.max(points, p => p.index)]).nice().range([plot.bottom, plot.top]);
+  const r = d3.scaleSqrt().domain([30, d3.max(points, p => p.trend + p.traditional)])
+    .range(W < 600 ? [2.5, 9] : [3, 15]).clamp(true);
+  const svg = newSvg(root, W, H, `Scatter of Matcha Index against ${xLabel} in ${DATA[city].name}`);
+
+  const grid = svg.append("g");
+  y.ticks(5).forEach(tick => {
+    grid.append("line").attr("x1", plot.left).attr("x2", plot.right).attr("y1", y(tick)).attr("y2", y(tick)).attr("stroke", GRID);
+    grid.append("text").attr("x", inset).attr("y", y(tick) + 4).text(f2(tick));
+  });
+  const ticks = xTicks(x).filter((_, i, all) => W >= 480 || i % 2 === 0 || i === all.length - 1);
+  ticks.forEach(tick => {
+    grid.append("line").attr("x1", x(tick)).attr("x2", x(tick)).attr("y1", plot.top).attr("y2", plot.bottom).attr("stroke", GRID);
+    grid.append("text").attr("x", x(tick)).attr("y", plot.bottom + 18).attr("text-anchor", "middle").text(xTickFormat(tick));
+  });
+  grid.append("text").attr("x", plot.right).attr("y", H - 8).attr("text-anchor", "end").text(xLabel);
+  grid.append("text").attr("x", inset).attr("y", 12).text("↑ Matcha Index"); // top, so it never meets the x label
+
+  const color = CITY_COLOR[city];
+  const dots = svg.append("g").selectAll("circle").data(points.sort((a, b) => b.trend + b.traditional - (a.trend + a.traditional))).join("circle")
+    .attr("cx", p => x(p.xv)).attr("cy", p => y(p.index))
+    .attr("fill", color).attr("fill-opacity", 0.8).attr("stroke", PAGE).attr("stroke-width", 1)
+    .attr("r", p => (isWaiting(id) ? 0 : r(p.trend + p.traditional)));
+  if (isWaiting(id)) {
+    revealOnView(id, root, () => dots.transition().duration(MOTION_MS / 2).delay(p => (x(p.xv) - plot.left) / (plot.right - plot.left) * 700)
+      .ease(d3.easeBackOut.overshoot(1.4)).attr("r", p => r(p.trend + p.traditional)));
+  }
+
+  const labelled = points.filter(p => p.name).sort((a, b) => b.xv - a.xv).slice(0, W < 600 ? 2 : 5)
+    .map(p => ({ x: x(p.xv), y: y(p.index), r: r(p.trend + p.traditional), text: shortName(p.name) }));
+  placeLabels(svg.append("g").style("pointer-events", "none"), labelled, plot);
+
+  dots.on("pointermove", function (event, p) {
+    dots.attr("opacity", d => (d === p ? 1 : 0.25));
+    d3.select(this).attr("stroke", INK).attr("stroke-width", 2);
+    showTip(event, `<b>${p.name ? shortName(p.name) : DATA[city].unit}</b>Matcha Index ${f2(p.index)}<br>${xLabel}: ${xTickFormat(p.xv)}<br>${fmt(p.trend)} trend · ${fmt(p.traditional)} traditional`);
+  }).on("pointerleave", function () {
+    dots.attr("opacity", 1).attr("stroke", PAGE).attr("stroke-width", 1);
+    hideTip();
+  });
+  setLegend(`${id.split("-")[0]}-legend`, [[`${DATA[city].name}, one dot per ${DATA[city].unit} (size = places)`, color]]);
+}
+
+function drawBcnScatter() {
+  drawScatter({
+    id: "bcn-scatter", city: "bcn", field: "expat_share_2026", scaleX: d3.scaleLinear(), xValue: v => v * 100,
+    xLabel: "Global North expats, % of residents (2026)", xTicks: x => x.ticks(6), xTickFormat: v => `${d3.format(".0f")(v)}%`, fallback: 380,
+  });
+  document.getElementById("bcn-title").textContent =
+    `In Barcelona, more Global North expats means more matcha: ρ = ${f2(BCN_EXPAT.spearman_rho)} across ${BCN_EXPAT.n} barris.`;
+}
+
+function drawCdmxScatter() {
+  drawScatter({
+    id: "cdmx-scatter", city: "cdmx", field: "airbnb_per_100_dwellings", scaleX: d3.scaleSymlog().constant(1), xValue: v => v,
+    xLabel: "Entire-home Airbnbs per 100 homes (2026)", xTicks: () => [0, 1, 3, 10, 30], xTickFormat: v => d3.format(".1~f")(v), fallback: 380,
+  });
+  document.getElementById("cdmx-title").textContent =
+    `In Mexico City, the index rises with Airbnb density: ρ = ${f2(CDMX_AIRBNB.spearman_rho)} across ${fmt(CDMX_AIRBNB.n)} cells.`;
+}
+
+/* ---------- Which foreigners (diverging bars) ---------- */
+const GROUPS = [
+  ["Global North expat share (2026)", "Global North expats"],
+  ["Rest-of-EU share (2026)", "Rest of the EU"],
+  ["Any foreign share (2026)", "All foreigners"],
+  ["Rest-of-world share (2026)", "Rest of the world"],
+];
+function drawWho() {
+  const root = document.getElementById("who");
+  root.innerHTML = "";
+  const W = widthOf(root), H = heightOf(root, 320), inset = insetOf();
+  const rows = GROUPS.map(([variable, label]) => ({ label, ...correlation("bcn", variable) }));
+  const value = row => row.partial_rho_ctrl_distance;
+  const x = d3.scaleBand().domain(rows.map(row => row.label)).range([inset, W - inset]).padding(0.68);
+  const y = d3.scaleLinear().domain([Math.min(-0.4, d3.min(rows, value)), Math.max(0.8, d3.max(rows, value))]).range([H - 40, 16]);
+  const svg = newSvg(root, W, H, "Partial correlation of each nationality group with the Matcha Index in Barcelona");
+  y.ticks(5).forEach(tick => {
+    svg.append("line").attr("x1", inset).attr("x2", W - inset).attr("y1", y(tick)).attr("y2", y(tick)).attr("stroke", tick === 0 ? AXIS : GRID);
+    svg.append("text").attr("x", inset).attr("y", y(tick) - 4).text(tick === 0 ? "0" : signed(tick));
+  });
+  const bars = svg.append("g").selectAll("rect").data(rows).join("rect")
+    .attr("x", row => x(row.label)).attr("width", x.bandwidth()).attr("rx", 3)
+    .attr("fill", row => (value(row) >= 0 ? POSITIVE : NEGATIVE));
+  const finalY = row => y(Math.max(0, value(row))), finalH = row => Math.abs(y(value(row)) - y(0));
+  if (isWaiting("who")) {
+    bars.attr("y", y(0)).attr("height", 0);
+    revealOnView("who", root, () => bars.transition().duration(MOTION_MS).delay((_, i) => i * 90).ease(d3.easeCubicOut).attr("y", finalY).attr("height", finalH));
+  } else {
+    bars.attr("y", finalY).attr("height", finalH);
+  }
+  rows.forEach(row => {
+    svg.append("text").attr("x", x(row.label) + x.bandwidth() / 2).attr("y", H - 12).attr("text-anchor", "middle")
+      .attr("fill", INK_2).style("font-size", "13px").text(row.label);
+  });
+  const best = d3.greatest(rows, value), worst = d3.least(rows, value);
+  [best, worst].forEach(row => {
+    const v = value(row);
+    haloText(svg.append("text")).attr("x", x(row.label) + x.bandwidth() / 2).attr("y", v >= 0 ? y(v) - 8 : y(v) + 18)
+      .attr("text-anchor", "middle").attr("fill", INK).style("font-weight", 600).text(signed(v));
+  });
+  bars.on("pointermove", function (event, row) {
+    bars.attr("opacity", d => (d === row ? 1 : 0.25));
+    showTip(event, `<b>${row.label}</b>Raw ρ ${signed(row.spearman_rho)}<br>Controlling for distance ${signed(value(row))}`);
+  }).on("pointerleave", () => { bars.attr("opacity", 1); hideTip(); });
+  setLegend("who-legend", [["more trend shops", POSITIVE], ["fewer trend shops", NEGATIVE]]);
+  document.getElementById("who-title").textContent =
+    `Not foreigners, wealthy foreigners: ${signed(value(best))} for ${best.label.toLowerCase().replace("global north", "Global North")}, ${signed(value(worst))} for the ${worst.label.toLowerCase()}.`;
+}
+
+/* ---------- Raw vs controlled (dumbbell) ---------- */
+const CONTROL_ROWS = [
+  { city: "bcn", what: "Global North expat share", row: () => BCN_EXPAT },
+  { city: "cdmx", what: "Airbnbs per 100 homes", row: () => CDMX_AIRBNB },
+  { city: "bogota", what: "Airbnbs per km²", row: () => BOGOTA_AIRBNB },
+];
+function drawControl() {
+  const root = document.getElementById("control");
+  root.innerHTML = "";
+  const W = widthOf(root), H = heightOf(root, 300), inset = insetOf();
+  const labelWidth = W < 600 ? 170 : 220; // fits "Global North expat share" at 13px
+  const rows = CONTROL_ROWS.map(spec => ({ ...spec, raw: spec.row().spearman_rho, partial: spec.row().partial_rho_ctrl_distance, n: spec.row().n }));
+  const x = d3.scaleLinear().domain([0, 0.8]).range([inset + labelWidth, W - inset - 24]);
+  const y = d3.scalePoint().domain(rows.map(row => row.city)).range([24, H - 52]).padding(0.5);
+  const svg = newSvg(root, W, H, "Raw and distance-controlled correlations for each city");
+  x.ticks(4).forEach(tick => {
+    svg.append("line").attr("x1", x(tick)).attr("x2", x(tick)).attr("y1", 8).attr("y2", H - 36).attr("stroke", tick === 0 ? AXIS : GRID);
+    svg.append("text").attr("x", x(tick)).attr("y", H - 16).attr("text-anchor", "middle").text(f2(tick));
+  });
+  svg.append("text").attr("x", W - inset).attr("y", H - 2).attr("text-anchor", "end").text("Spearman ρ with the Matcha Index");
+  const reveal = isWaiting("control");
+  rows.forEach(row => {
+    const g = svg.append("g").attr("transform", `translate(0,${y(row.city)})`);
+    const color = CITY_COLOR[row.city];
+    g.append("text").attr("x", inset).attr("y", -4).attr("fill", INK).style("font-size", "13px").style("font-weight", 600).text(DATA[row.city].name);
+    g.append("text").attr("x", inset).attr("y", 13).attr("fill", INK_2).style("font-size", "13px").text(row.what);
+    const line = g.append("line").attr("x1", x(row.raw)).attr("x2", reveal ? x(row.raw) : x(row.partial)).attr("stroke", color).attr("stroke-width", 2).attr("stroke-opacity", 0.6);
+    g.append("circle").attr("cx", x(row.raw)).attr("r", 7).attr("fill", PAGE).attr("stroke", color).attr("stroke-width", 2);
+    const solid = g.append("circle").attr("cx", reveal ? x(row.raw) : x(row.partial)).attr("r", 7).attr("fill", color);
+    haloText(g.append("text")).attr("x", x(row.raw) + 12).attr("y", 4).text(f2(row.raw));
+    const partialLabel = haloText(g.append("text")).attr("x", x(row.partial) - 12).attr("y", 4).attr("text-anchor", "end")
+      .attr("fill", INK).style("font-weight", 600).attr("opacity", reveal ? 0 : 1).text(f2(row.partial));
+    if (reveal) {
+      revealOnView(`control-${row.city}`, root, () => {
+        solid.transition().duration(MOTION_MS).ease(d3.easeCubicInOut).attr("cx", x(row.partial));
+        line.transition().duration(MOTION_MS).ease(d3.easeCubicInOut).attr("x2", x(row.partial));
+        partialLabel.transition().delay(MOTION_MS).duration(300).attr("opacity", 1);
+      });
+    }
+    g.append("rect").attr("x", inset).attr("y", -20).attr("width", W - 2 * inset).attr("height", 40).attr("fill", "transparent")
+      .on("pointermove", event => showTip(event, `<b>${DATA[row.city].name}: ${row.what}</b>Raw ρ ${f2(row.raw)}<br>Controlling for distance ${f2(row.partial)}<br>n = ${fmt(row.n)} ${DATA[row.city].unit}s`))
+      .on("pointerleave", hideTip);
+  });
+  if (reveal) revealed.add("control");
+  setLegend("control-legend", rows.map(row => [DATA[row.city].name, CITY_COLOR[row.city]]));
+  const bog = rows.find(row => row.city === "bogota");
+  document.getElementById("control-title").textContent =
+    `Controlling for distance to the centre, Bogotá's Airbnb link falls from ${f2(bog.raw)} to ${f2(bog.partial)}.`;
+}
+
+/* ---------- Medellín ranking (horizontal bars) ---------- */
+function drawMedellin() {
+  const root = document.getElementById("med");
+  root.innerHTML = "";
+  const W = widthOf(root), H = heightOf(root, 520), inset = insetOf();
+  const rows = reliableFeatures("medellin").map(f => f.properties).sort((a, b) => b.index - a.index);
+  const labelWidth = W < 600 ? 120 : 170;
+  const x = d3.scaleLinear().domain([0, d3.max(rows, row => row.index)]).range([inset + labelWidth, W - inset - 48]);
+  const y = d3.scaleBand().domain(rows.map(row => row.name)).range([4, H - 8]).padding(0.3);
+  const svg = newSvg(root, W, H, "Matcha Index of each Medellín comuna, highest first");
+  const color = CITY_COLOR.medellin;
+  const bars = svg.append("g").selectAll("rect").data(rows).join("rect")
+    .attr("x", x(0)).attr("y", row => y(row.name)).attr("height", y.bandwidth()).attr("rx", 3).attr("fill", color)
+    .attr("width", row => (isWaiting("med") ? 0 : x(row.index) - x(0)));
+  if (isWaiting("med")) {
+    revealOnView("med", root, () => bars.transition().duration(MOTION_MS).delay((_, i) => i * 50).ease(d3.easeCubicOut).attr("width", row => x(row.index) - x(0)));
+  }
+  rows.forEach(row => {
+    svg.append("text").attr("x", inset).attr("y", y(row.name) + y.bandwidth() / 2 + 4).attr("fill", INK_2).style("font-size", "13px").text(shortName(row.name));
+    svg.append("text").attr("x", x(row.index) + 6).attr("y", y(row.name) + y.bandwidth() / 2 + 4).text(f2(row.index));
+  });
+  bars.on("pointermove", function (event, row) {
+    bars.attr("opacity", d => (d === row ? 1 : 0.25));
+    showTip(event, `<b>${shortName(row.name)}</b>Matcha Index ${f2(row.index)}<br>${fmt(row.trend)} trend · ${fmt(row.traditional)} traditional`);
+  }).on("pointerleave", () => { bars.attr("opacity", 1); hideTip(); });
+  const top = rows[0], bottom = rows[rows.length - 1];
+  document.getElementById("med-title").textContent =
+    `In Medellín, ${shortName(top.name)}'s index is ${d3.format(".1f")(top.index / bottom.index)}x ${shortName(bottom.name)}'s.`;
+}
+
+/* ---------- Caveat ---------- */
+function drawCaveat() {
+  const kept = CITY_ORDER.map(key => `${DATA[key].name} ${fmt(DATA[key].n_reliable)} of ${fmt(DATA[key].n_areas)} ${DATA[key].unit}s`).join(", ");
+  document.getElementById("caveat").textContent =
+    `Areas kept: ${kept}. Mexico City and Bogotá use proxies (Airbnb density, census affluence), not expat counts; Bogotá's Airbnb density is per km², not per home. Overture categories are noisy, and the trend/traditional lists are a judgement call.`;
+}
+
+const drawCharts = () => { drawMap(); drawBcnScatter(); drawWho(); drawCdmxScatter(); drawControl(); drawMedellin(); };
+drawHero();
+drawCitySwitch();
+drawCaveat();
+drawAll(drawCharts);
+redrawOnResize(drawCharts);
+
+}
+</script>
+
