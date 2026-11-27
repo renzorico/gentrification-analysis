@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>The Matcha Index: trend shops, expats and gentrification in four cities</title>
+<meta name="description" content="Does the share of specialty coffee, pilates and organic shops track wealthy newcomers? Barcelona, Mexico City, Bogotá and Medellín, from open data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%233987e5'/%3E%3C/svg%3E">
+<style>
+/*TOKENS*/
+/* Page-specific additions (same tokens, no one-off spacing). */
+.fill svg path.area { transition: opacity .15s; }
+.ramp { display: flex; align-items: center; gap: 8px; }
+.ramp i { width: 22px; }
+</style>
+</head>
+<body>
+<div class="banner" id="banner"><span class="note"><b>The Matcha Index.</b> Trend shops vs traditional shops, per neighbourhood, in four cities. Open data, November 2026.</span></div>
+<main>
+
+<section class="screen hero wrap" aria-labelledby="hero-title">
+  <p class="eyebrow" style="margin:0">A data analytics class project</p>
+  <div>
+    <h1 id="hero-title"></h1>
+    <p class="lede" id="hero-lede"></p>
+  </div>
+  <div class="stats" id="stats"></div>
+</section>
+
+<section class="screen" aria-labelledby="map-title">
+  <div class="wrap"><div class="head"><h2 id="map-title"></h2>
+    <p class="sub">Each area is coloured by its Matcha Index: trend places (specialty coffee, pilates, yoga, brunch, organic, vegan, coworking) as a share of trend plus traditional ones (bars, bakeries, markets, taquerías, hardware stores). Same colour scale in every city. Hover for counts.</p>
+    <details class="how"><summary>How is this made?</summary><p>Places come from Overture Maps (release 2026-11-18). Each one is classified by category and name; chains are excluded from "traditional". Areas with fewer than 30 classified places are drawn dark and left out of every statistic.</p></details></div></div>
+  <div class="wrap lift-controls">
+    <div class="view-switch" id="city-switch" role="group" aria-label="City"></div>
+    <ul class="legend" id="map-legend"></ul>
+  </div>
+  <div id="map" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="bcn-title">
+  <div class="wrap"><div class="head"><h2 id="bcn-title"></h2>
+    <p class="sub">One dot per barri; size is the number of classified places. Global North expats are non-Spanish nationals from Northern, Western and Southern Europe, North America and Australia/NZ, from the 2026 municipal register.</p></div></div>
+  <div class="wrap"><ul class="legend" id="bcn-legend"></ul></div>
+  <div id="bcn-scatter" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="who-title">
+  <div class="wrap"><div class="head"><h2 id="who-title"></h2>
+    <p class="sub">Correlation between each group's share of residents and the Matcha Index across Barcelona's barris, after removing the effect of distance to Plaça Catalunya. Above zero: more of that group, more trend shops.</p>
+    <details class="how"><summary>How is this made?</summary><p>Partial Spearman correlation: both variables are ranked, the linear effect of the ranked distance to the centre is removed from each, and the residuals are correlated. n = 56 barris with at least 30 classified places.</p></details></div></div>
+  <div class="wrap"><ul class="legend" id="who-legend"></ul></div>
+  <div id="who" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="cdmx-title">
+  <div class="wrap"><div class="head"><h2 id="cdmx-title"></h2>
+    <p class="sub">The Mexican census has no foreign-born counts below municipality level, so here the wealthy newcomers are proxied by entire-home Airbnb listings per 100 occupied homes. One dot per 1.5 km cell; the x axis is logarithmic.</p></div></div>
+  <div class="wrap"><ul class="legend" id="cdmx-legend"></ul></div>
+  <div id="cdmx-scatter" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="control-title">
+  <div class="wrap"><div class="head"><h2 id="control-title"></h2>
+    <p class="sub">Trend shops, expats and Airbnbs all crowd into city centres, so part of any link is just centrality. Each line goes from the raw correlation (hollow dot) to the one left after controlling for distance to the centre (solid dot).</p></div></div>
+  <div class="wrap"><ul class="legend" id="control-legend"></ul></div>
+  <div id="control" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="med-title">
+  <div class="wrap"><div class="head"><h2 id="med-title"></h2>
+    <p class="sub">Medellín has no Airbnb snapshot and no published foreign residents by area, so this one is descriptive: the Matcha Index of each comuna, highest first. It matches the city's own story of El Poblado and Laureles.</p></div></div>
+  <div id="med" class="fill"></div>
+</section>
+
+<section class="screen" aria-labelledby="how-title">
+  <div class="wrap"><div class="head"><h2 id="how-title">How it was made, and what it cannot say.</h2>
+    <p class="sub">Every input is open data and every step is a script in the repository. These are correlations between areas: they show where trend shops and wealthy newcomers meet, not which one brings the other.</p></div></div>
+  <div class="wrap rail">
+    <ol class="pipeline">
+      <li><b>Places</b>Overture Maps POIs for each city, open only.</li>
+      <li><b>Classify</b>Trend vs traditional, by category and name; chains out.</li>
+      <li><b>Areas</b>Barris, UPZs, comunas, or a 1.5 km grid in CDMX.</li>
+      <li><b>People</b>Municipal register, INEGI census 2020, Inside Airbnb.</li>
+      <li><b>Correlate</b>Spearman across areas with 30+ classified places.</li>
+      <li><b>Control</b>Partial correlation, removing distance to the centre.</li>
+    </ol>
+  </div>
+  <div class="wrap"><div class="endnote"><p id="caveat"></p><footer>Overture Maps 2026-11-18 · Open Data BCN · INEGI · Inside Airbnb</footer></div></div>
+</section>
+
+</main>
+<div id="tip" role="status"></div>
+
+<script>
+/*D3*/
+</script>
+<script>
+/*DATA*/
+</script>
+<script>
+"use strict";
+/*HELPERS*/
+/*APP*/
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "story",
+      "runtimeExecutable": "/Users/renzorico/code/renzorico/gentrification-analysis/.venv/bin/python",
+      "runtimeArgs": ["-m", "http.server", "8791", "--bind", "127.0.0.1", "--directory", "story"],
+      "port": 8791
+    }
+  ]
+}

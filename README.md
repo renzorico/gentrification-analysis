@@ -48,3 +48,12 @@ None required yet (see `.env.example`).
 
 ## Data
 Raw and processed data are not committed (`data/` is gitignored); scripts re-download them.
+
+## Data story page
+`story/index.html` is a self-contained scroll story (D3 7.9.2 vendored in `story/vendor/`, data inlined, no network requests).
+```bash
+python src/export_story.py   # data/processed -> story/data.js
+python src/build_story.py    # story/src/* + vendor + data -> story/index.html
+python -m http.server 8791 --directory story   # preview at http://localhost:8791
+```
+Design: dark scroll-snapped data story (`story/src/tokens.css`, `story/src/helpers.js`).
