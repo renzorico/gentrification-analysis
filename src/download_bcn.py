@@ -21,11 +21,17 @@ DATASETS: dict[str, list[str] | None] = {
     ],
     "pad_mdbas_nacionalitat-g_sexe": None,
     "pad_mdbas_nacionalitat-continent_sexe": None,
+    "pad_mdb_nacionalitat-regio_sexe": None,
     "renda-disponible-llars-bcn": None,
+    "pad-dimensions": ["pad_dimensions.csv"],  # code dictionary for register datasets
 }
 # Baseline year for change-over-time comparisons (gentrification is a change, not a level).
 BASELINE_YEAR = "2015"
-BASELINE_DATASETS = ["pad_mdbas_nacionalitat-g_sexe", "renda-disponible-llars-bcn"]
+BASELINE_DATASETS = [
+    "pad_mdbas_nacionalitat-g_sexe",
+    "pad_mdb_nacionalitat-regio_sexe",
+    "renda-disponible-llars-bcn",
+]
 
 
 def get_csv_resources(dataset_name: str) -> dict[str, str]:
