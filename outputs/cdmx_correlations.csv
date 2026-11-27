@@ -1,0 +1,10 @@
+variable,n,spearman_rho,p_value,partial_rho_ctrl_distance,partial_p_value
+Entire-home Airbnbs per 100 dwellings (2026),266,0.544,0.0,0.456,0.0
+Average years of schooling (2020),266,0.651,0.0,0.593,0.0
+Homes with a car (2020),266,0.621,0.0,0.587,0.0
+Homes with internet (2020),266,0.655,0.0,0.598,0.0
+Homes with a computer (2020),266,0.662,0.0,0.606,0.0
+Lived in another state in 2015 (2020),266,0.496,0.0,0.39,0.0
+Born in another state (2020),266,0.172,0.005,0.138,0.025
+Vacant dwellings (2020),266,0.397,0.0,0.302,0.0
+Distance to Angel de la Independencia (km),266,-0.334,0.0,,

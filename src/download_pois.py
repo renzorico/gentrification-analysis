@@ -18,6 +18,7 @@ RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 # city -> (xmin, ymin, xmax, ymax) in WGS84
 CITY_BBOXES: dict[str, tuple[float, float, float, float]] = {
     "bcn": (2.052, 41.317, 2.229, 41.469),
+    "cdmx": (-99.365, 19.048, -98.940, 19.593),
 }
 
 

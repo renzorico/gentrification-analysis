@@ -4,7 +4,8 @@ Rules, in priority order:
 1. Category is a trend category                          -> trend
 2. Food/drink place whose name contains a trend keyword  -> trend   (e.g. "Otto Specialty Coffee")
 3. Category is a traditional category (unbranded only)   -> traditional
-4. Cafe / coffee shop / wine bar with a traditional name -> traditional (e.g. "Cafeteria El Quiosco")
+4. Cafe / coffee shop / wine bar / generic restaurant with a traditional name -> traditional
+   (e.g. "Cafeteria El Quiosco", "Fonda Oaxaquena", "Taqueria los Papitos")
 5. Anything else                                         -> None (not counted)
 
 Overture's `coffee_shop` mixes specialty places, chains (Starbucks, McCafe) and plain
@@ -22,14 +23,11 @@ TRADITIONAL = "traditional"
 TREND_CATEGORIES = {
     "yoga_studio",
     "pilates_studio",
-    "cycling_class",
-    "boxing_class",
     "breakfast_and_brunch_restaurant",
     "health_food_store",
     "health_food_restaurant",
     "health_market",
     "organic_grocery_store",
-    "smoothie_juice_bar",
     "vegan_restaurant",
     "vegetarian_restaurant",
     "poke_restaurant",
@@ -59,6 +57,8 @@ TRADITIONAL_CATEGORIES = {
     "shoe_repair",
     "tobacco_shop",
     "lottery_vendor",
+    # Mexico City
+    "taco_restaurant",
 }
 
 # Categories where the name may flip a place to trend or traditional.
@@ -74,18 +74,32 @@ FOOD_DRINK_CATEGORIES = {
     "juice_bar",
     "grocery_store",
     "delicatessen",
+    "mexican_restaurant",
+    "smoothie_juice_bar",
 }
-NAME_ONLY_CATEGORIES = {"cafe", "coffee_shop", "wine_bar"}
+# In Mexico City juice bars and boxing gyms are mostly traditional/working-class, so juice
+# bars are decided by name and boxing/cycling classes are not counted at all.
+NAME_ONLY_CATEGORIES = {
+    "cafe",
+    "coffee_shop",
+    "wine_bar",
+    "restaurant",
+    "mexican_restaurant",
+    "smoothie_juice_bar",
+}
 
 TREND_NAME_PATTERN = re.compile(
     r"matcha|specialty|especialidad|especialitat|roaster|roast|coffee|brunch|"
     r"kombucha|a[cç]a[ií]|poke|sourdough|masa madre|natural wine|vins? naturals?|"
-    r"vinos? naturales?|plant[- ]based|vegan",
+    r"vinos? naturales?|plant[- ]based|vegan|smoothie|juice|cold[- ]press",
     re.IGNORECASE,
 )
 TRADITIONAL_NAME_PATTERN = re.compile(
     r"\bbar\b|cafeter[ií]a|granja|bodega|celler|taverna|xurrer|churrer|\bforn\b|"
-    r"\bmes[oó]n\b|cervecer[ií]a|cerveseria",
+    r"\bmes[oó]n\b|cervecer[ií]a|cerveseria|"
+    # Mexico City
+    r"taquer[ií]a|\btacos\b|\bfonda\b|cocina econ[oó]mica|antojitos|tamales|carnitas|"
+    r"pancita|barbacoa|quesadillas|abarrotes|miscel[aá]nea|tortiller[ií]a|cantina|pulquer[ií]a|\bjugos\b|juguer[ií]a",
     re.IGNORECASE,
 )
 
