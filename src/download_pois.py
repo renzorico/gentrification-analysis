@@ -19,6 +19,8 @@ RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 CITY_BBOXES: dict[str, tuple[float, float, float, float]] = {
     "bcn": (2.052, 41.317, 2.229, 41.469),
     "cdmx": (-99.365, 19.048, -98.940, 19.593),
+    "medellin": (-75.66, 6.16, -75.52, 6.33),
+    "bogota": (-74.23, 4.47, -73.99, 4.84),
 }
 
 

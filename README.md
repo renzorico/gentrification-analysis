@@ -1,6 +1,6 @@
 # gentrification-analysis
 
-Social data analysis: does the density of "trend" amenities (specialty coffee, matcha, pilates, organic shops, brunch) relative to traditional ones track the share of foreign/wealthy residents in a neighbourhood? Cities: Barcelona, Mexico City. Next: Medellín.
+Social data analysis: does the density of "trend" amenities (specialty coffee, matcha, pilates, organic shops, brunch) relative to traditional ones track the share of foreign/wealthy residents in a neighbourhood? Cities: Barcelona, Mexico City, Bogotá, Medellín (descriptive only).
 
 ## Setup
 ```bash
@@ -19,6 +19,12 @@ python src/build_bcn.py         # per-barri table: Matcha Index + demographics
 python src/build_cdmx.py        # per-1.5 km cell table
 python src/analyze.py bcn       # correlations + figures -> outputs/ (also: cdmx)
 python src/analyze.py cdmx
+
+# Medellín / Bogotá: Overture neighbourhood polygons (+ Inside Airbnb for Bogotá)
+python src/download_areas.py medellin && python src/download_pois.py medellin
+python src/download_areas.py bogota && python src/download_pois.py bogota
+python src/build_areas.py medellin && python src/analyze.py medellin
+python src/build_areas.py bogota && python src/analyze.py bogota
 ```
 
 ## Method
@@ -31,6 +37,11 @@ python src/analyze.py cdmx
 - The census has no foreign-born counts below municipality level, so "wealthy outsiders" are proxied by entire-home Airbnb density (2026) and affluence (schooling, car, internet, computer; census 2020).
 - Unit: 1.5 km grid cells (no open colonia layer was reachable); AGEBs assigned to cells by representative point. Cells need >= 30 classified places and >= 2,000 residents.
 - Centre: Angel de la Independencia (Reforma / Roma / Condesa business core).
+
+### Bogotá and Medellín
+- Units: Overture divisions. Bogotá = 109 UPZs; Medellín = 16 comunas (Overture's Comuna 8 / Villa Hermosa polygon is wrong and tiny).
+- No population or demographic data by unit was reachable, so Bogotá uses entire-home Airbnbs per km2 (2026), and Medellín is descriptive only (Inside Airbnb has no Medellín snapshot; foreign residents by barrio are not published).
+- Centres: Calle 72 / Carrera 7 (Bogotá), Parque Berrío (Medellín).
 
 ## Env vars
 None required yet (see `.env.example`).

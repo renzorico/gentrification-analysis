@@ -20,6 +20,7 @@ PROCESSED_DIR = ROOT / "data" / "processed"
 OUT_DIR = ROOT / "outputs"
 
 INDEX = "matcha_index"
+LABELLED_POINTS = 5  # scatter: label the areas with the highest x value
 CONTROL = "dist_centre_km"
 MIN_CLASSIFIED_PLACES = 30  # below this the ratio is too noisy to rank an area
 
@@ -45,9 +46,9 @@ class CityConfig:
     name: str
     table_file: str
     unit: str  # "barri", "cell", ...
-    predictors: dict[str, str]
-    scatter_x: str
-    scatter_x_label: str
+    predictors: dict[str, str]  # empty -> descriptive only (no correlations)
+    scatter_x: str | None = None  # None -> ranked bar chart instead of scatter
+    scatter_x_label: str = ""
     scatter_x_scale: float = 1.0
     scatter_x_symlog: bool = False  # for heavily skewed predictors (many zeros)
     label_column: str | None = None
@@ -97,6 +98,28 @@ CITIES = {
         min_population=2000,
         population_column="pop_2020",
         exclusion_note="or < 2,000 residents",
+    ),
+    # No population, Airbnb or demographic data by comuna: descriptive ranking only.
+    "medellin": CityConfig(
+        name="Medellin",
+        table_file="medellin_areas.gpkg",
+        unit="comuna",
+        predictors={},
+        label_column="name",
+    ),
+    "bogota": CityConfig(
+        name="Bogota",
+        table_file="bogota_areas.gpkg",
+        unit="UPZ",
+        predictors={
+            "airbnb_entire_per_km2": "Entire-home Airbnbs per km2 (2026)",
+            "places_per_km2": "Classified places per km2 (commercial density)",
+            "dist_centre_km": "Distance to Calle 72 / Carrera 7 (km)",
+        },
+        scatter_x="airbnb_entire_per_km2",
+        scatter_x_label="Entire-home Airbnb listings per km2 (2026, symlog)",
+        scatter_x_symlog=True,
+        label_column="name",
     ),
 }
 
@@ -177,6 +200,39 @@ def plot_map(
     plt.close(figure)
 
 
+# Candidate label positions (offset in points, horizontal alignment), tried in order.
+LABEL_CANDIDATES = [((6, 3), "left"), ((-6, 3), "right"), ((6, -11), "left"), ((-6, -11), "right")]
+
+
+def place_labels(
+    figure: plt.Figure, axes: plt.Axes, labels: list[tuple[str, float, float]]
+) -> None:
+    """Annotate points, picking for each label the first candidate position whose rendered
+    box does not overlap a label already placed (falls back to the first candidate)."""
+    # Autoscaling is applied lazily at draw time; draw once so data->pixel transforms are final.
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    placed_boxes = []
+    for text, x_value, y_value in labels:
+        for offset, alignment in LABEL_CANDIDATES:
+            annotation = axes.annotate(
+                text, (x_value, y_value), fontsize=8, color=INK_MUTED, xytext=offset,
+                ha=alignment, textcoords="offset points",
+            )
+            box = annotation.get_window_extent(renderer).expanded(1.05, 1.15)
+            if not any(box.overlaps(other) for other in placed_boxes):
+                break
+            annotation.remove()
+        else:
+            offset, alignment = LABEL_CANDIDATES[0]
+            annotation = axes.annotate(
+                text, (x_value, y_value), fontsize=8, color=INK_MUTED, xytext=offset,
+                ha=alignment, textcoords="offset points",
+            )
+            box = annotation.get_window_extent(renderer)
+        placed_boxes.append(box)
+
+
 def plot_scatter(city: str, config: CityConfig, frame: pd.DataFrame) -> None:
     frame = frame.dropna(subset=[config.scatter_x])
     x_values = frame[config.scatter_x] * config.scatter_x_scale
@@ -191,22 +247,24 @@ def plot_scatter(city: str, config: CityConfig, frame: pd.DataFrame) -> None:
         edgecolor="white",
         linewidth=1,
     )
-    if config.label_column:
-        for index in frame[config.scatter_x].nlargest(5).index:
-            axes.annotate(
-                frame.at[index, config.label_column],
-                (x_values[index], frame.at[index, INDEX]),
-                fontsize=8,
-                color=INK_MUTED,
-                xytext=(5, 3),
-                textcoords="offset points",
-            )
     rho, _ = stats.spearmanr(frame[INDEX], frame[config.scatter_x])
     style_axes(axes)
     if config.scatter_x_symlog:
         axes.set_xscale("symlog", linthresh=1)
     axes.set_xlabel(config.scatter_x_label, color=INK_MUTED)
     axes.set_ylabel("Matcha Index", color=INK_MUTED)
+    # labels last: their collision check needs the final axis scale
+    if config.label_column:
+        top_indices = frame[config.scatter_x].nlargest(LABELLED_POINTS).index
+        place_labels(
+            figure,
+            axes,
+            [
+                (frame.at[index, config.label_column].removeprefix("UPZ "),
+                 x_values[index], frame.at[index, INDEX])
+                for index in top_indices
+            ],
+        )
     axes.set_title(
         f"{config.name} (Spearman rho = {rho:.2f}, n = {len(frame)})",
         fontsize=12,
@@ -214,6 +272,23 @@ def plot_scatter(city: str, config: CityConfig, frame: pd.DataFrame) -> None:
         loc="left",
     )
     figure.savefig(OUT_DIR / f"{city}_scatter.png", dpi=160, bbox_inches="tight")
+    plt.close(figure)
+
+
+def plot_ranking(city: str, config: CityConfig, frame: pd.DataFrame) -> None:
+    """Horizontal bars, one per area, sorted by the index (for cities with few areas)."""
+    ranked = frame.sort_values(INDEX)
+    figure, axes = plt.subplots(figsize=(8, 0.35 * len(ranked) + 1.2))
+    axes.barh(ranked[config.label_column], ranked[INDEX], color=MARK_COLOR, height=0.7)
+    for position, value in enumerate(ranked[INDEX]):
+        axes.text(value + 0.003, position, f"{value:.2f}", va="center", fontsize=8,
+                  color=INK_MUTED)
+    style_axes(axes)
+    axes.grid(axis="y", visible=False)
+    axes.set_xlabel("Matcha Index (trend / trend + traditional)", color=INK_MUTED)
+    axes.set_title(f"{config.name}: Matcha Index by {config.unit} (n = {len(ranked)})",
+                   fontsize=12, color=INK_PRIMARY, loc="left")
+    figure.savefig(OUT_DIR / f"{city}_ranking.png", dpi=160, bbox_inches="tight")
     plt.close(figure)
 
 
@@ -231,13 +306,17 @@ def run(city: str) -> None:
     reliable = reliable_mask(config, table)
     frame = table[reliable]
 
-    correlations = correlation_table(frame, config.predictors)
-    correlations.to_csv(OUT_DIR / f"{city}_correlations.csv", index=False)
     print(f"{config.name}: n = {len(frame)} of {len(table)} areas kept\n")
-    print(correlations.to_string(index=False))
+    if config.predictors:
+        correlations = correlation_table(frame, config.predictors)
+        correlations.to_csv(OUT_DIR / f"{city}_correlations.csv", index=False)
+        print(correlations.to_string(index=False))
 
     plot_map(city, config, table, reliable)
-    plot_scatter(city, config, frame)
+    if config.scatter_x:
+        plot_scatter(city, config, frame)
+    else:
+        plot_ranking(city, config, frame)
     print(f"\nsaved figures -> {OUT_DIR}")
 
 
