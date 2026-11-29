@@ -5,6 +5,7 @@ Usage: python src/export_story.py
 """
 
 import json
+import re
 from pathlib import Path
 
 import geopandas as gpd
@@ -20,36 +21,56 @@ MIN_CLASSIFIED_PLACES = 30  # same threshold as src/analyze.py
 SIMPLIFY_TOLERANCE_DEG = 0.0004  # ~40 m; invisible at page scale
 COORD_DECIMALS = 4
 
+AIRBNB = "airbnb_entire_per_km2"
+# Page order: Europe, then Latin America.
 CITIES = {
     "bcn": {
         "name": "Barcelona",
         "file": "bcn_barris.gpkg",
         "unit": "barri",
         "label": "nom_barri",
-        "extra": ["expat_share_2026", "foreign_share_2026", "income_2023"],
+        "group": "nom_districte",
+        "extra": ["expat_share_2026", "foreign_share_2026", "income_2023", AIRBNB],
     },
+    "madrid": {"name": "Madrid", "file": "madrid_areas.gpkg", "unit": "barrio"},
+    "lisbon": {
+        "name": "Lisbon",
+        "file": "lisbon_areas.gpkg",
+        "unit": "freguesia",
+        "group": None,  # every freguesia is in the Lisboa municipality
+    },
+    "paris": {
+        "name": "Paris",
+        "file": "paris_areas.gpkg",
+        "unit": "quartier",
+        "group": None,
+    },
+    "berlin": {"name": "Berlin", "file": "berlin_areas.gpkg", "unit": "area"},
     "cdmx": {
         "name": "Mexico City",
         "file": "cdmx_cells.gpkg",
         "unit": "1.5 km cell",
-        "label": None,
+        "group": None,
+        "aliases": "aliases",
         "extra": ["airbnb_per_100_dwellings", "schooling_years", "pop_2020"],
     },
     "bogota": {
         "name": "Bogotá",
         "file": "bogota_areas.gpkg",
         "unit": "UPZ",
-        "label": "name",
-        "extra": ["airbnb_entire_per_km2"],
+        "group": None,
     },
     "medellin": {
         "name": "Medellín",
         "file": "medellin_areas.gpkg",
         "unit": "comuna",
-        "label": "name",
+        "group": None,
         "extra": [],
     },
 }
+# Display names: "UPZ Chapinero" -> "Chapinero", "Comuna 14 - El Poblado" -> "El Poblado".
+NAME_PREFIX = re.compile(r"^(UPZ |Comuna \d+ - )")
+DEFAULTS = {"label": "name", "group": "group", "aliases": None, "extra": [AIRBNB]}
 
 
 def clean_number(value: float) -> float | None:
@@ -58,7 +79,14 @@ def clean_number(value: float) -> float | None:
     return round(float(value), 4)
 
 
+def optional_text(row: pd.Series, column: str | None) -> str | None:
+    if not column or column not in row or pd.isna(row[column]):
+        return None
+    return str(row[column])
+
+
 def city_payload(key: str, spec: dict) -> dict:
+    spec = DEFAULTS | spec
     table = gpd.read_file(PROCESSED_DIR / spec["file"]).to_crs(4326)
     table["geometry"] = table.geometry.simplify(
         SIMPLIFY_TOLERANCE_DEG, preserve_topology=True
@@ -75,7 +103,9 @@ def city_payload(key: str, spec: dict) -> dict:
             "geometry"
         ]
         properties = {
-            "name": row[spec["label"]] if spec["label"] else None,
+            "name": NAME_PREFIX.sub("", optional_text(row, spec["label"]) or "") or None,
+            "group": optional_text(row, spec["group"]),
+            "aliases": (optional_text(row, spec["aliases"]) or "").split("|")[1:] or None,
             "index": clean_number(row["matcha_index"]),
             "trend": int(row["n_trend"]),
             "traditional": int(row["n_traditional"]),
@@ -101,6 +131,7 @@ def city_payload(key: str, spec: dict) -> dict:
         "n_reliable": int(table["reliable"].sum()),
         "n_trend": int(table["n_trend"].sum()),
         "n_traditional": int(table["n_traditional"].sum()),
+        "median_index": clean_number(table.loc[table["reliable"], "matcha_index"].median()),
         "correlations": correlations,
         "geo": {"type": "FeatureCollection", "features": features},
     }

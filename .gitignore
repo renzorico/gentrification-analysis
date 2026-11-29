@@ -10,3 +10,7 @@ Thumbs.db
 .ipynb_checkpoints/
 data/raw/
 data/processed/
+
+# design tooling scratch
+.impeccable/mocks/
+.impeccable/review/

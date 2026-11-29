@@ -1,6 +1,6 @@
 # gentrification-analysis
 
-Social data analysis: does the density of "trend" amenities (specialty coffee, matcha, pilates, organic shops, brunch) relative to traditional ones track the share of foreign/wealthy residents in a neighbourhood? Cities: Barcelona, Mexico City, Bogotá, Medellín (descriptive only).
+Social data analysis: does the density of "trend" amenities (specialty coffee, matcha, pilates, organic shops, brunch) relative to traditional ones track the share of foreign/wealthy residents in a neighbourhood? Cities: Barcelona, Madrid, Lisbon, Paris, Berlin, Mexico City, Bogotá, Medellín (descriptive only).
 
 ## Setup
 ```bash
@@ -25,6 +25,13 @@ python src/download_areas.py medellin && python src/download_pois.py medellin
 python src/download_areas.py bogota && python src/download_pois.py bogota
 python src/build_areas.py medellin && python src/analyze.py medellin
 python src/build_areas.py bogota && python src/analyze.py bogota
+
+# Madrid / Lisbon / Paris / Berlin: official neighbourhoods + Inside Airbnb
+for c in madrid lisbon paris berlin; do
+  python src/download_areas.py $c && python src/download_pois.py $c
+  python src/build_areas.py $c && python src/analyze.py $c
+done
+python src/download_areas.py bcn   # Barcelona Inside Airbnb listings (rerun build_bcn.py after)
 ```
 
 ## Method
@@ -43,6 +50,12 @@ python src/build_areas.py bogota && python src/analyze.py bogota
 - No population or demographic data by unit was reachable, so Bogotá uses entire-home Airbnbs per km2 (2026), and Medellín is descriptive only (Inside Airbnb has no Medellín snapshot; foreign residents by barrio are not published).
 - Centres: Calle 72 / Carrera 7 (Bogotá), Parque Berrío (Medellín).
 
+### Madrid, Lisbon, Paris, Berlin
+- Units: Madrid 128 barrios, Lisbon 24 freguesias, Berlin 140 Bezirksregionen (all from Inside Airbnb's official `neighbourhoods.geojson`), Paris 80 quartiers administratifs (Paris open data).
+- No resident demographics in this repo yet: entire-home Airbnbs per km2 (Sept 2026) is the newcomer proxy, same as Bogotá and Barcelona's Airbnb row.
+- The classifier knows local traditional names and categories (tasca, pastelaria, Kneipe, Imbiss, Späti, bar-tabac, brasserie, bistrot).
+- Centres: Puerta del Sol, Rossio, Unter den Linden / Friedrichstraße, Châtelet.
+
 ## Env vars
 None required yet (see `.env.example`).
 
@@ -50,12 +63,12 @@ None required yet (see `.env.example`).
 Raw and processed data are not committed (`data/` is gitignored); scripts re-download them.
 
 ## Data story page
-`story/index.html` is a self-contained scroll story (D3 7.9.2 vendored in `story/vendor/`, data inlined, no network requests).
+`story/index.html` is a self-contained page (D3 7.9.2 vendored in `story/vendor/`, data and fonts inlined, no network requests).
 ```bash
 python src/export_story.py   # data/processed -> story/data.js
 python src/build_story.py    # story/src/* + vendor + data -> story/index.html
 python -m http.server 8791 --directory story   # preview at http://localhost:8791
 ```
-Artifact variant (D3 from cdnjs, `data.json` beside the page, charts drawn at rest): `python src/build_story.py --artifact` -> `story/artifact/`. Published privately at https://claude.ai/artifact/UmAeF4kMYn6xk5cYu6Es5a
+Artifact variant (D3 from cdnjs, `data.json` and `fonts/` beside the page): `python src/build_story.py --artifact` -> `story/artifact/`. Published privately at https://claude.ai/artifact/UmAeF4kMYn6xk5cYu6Es5a
 
-Design: dark scroll-snapped data story (`story/src/tokens.css`, `story/src/helpers.js`).
+Design: "riso zine" (three overprinted inks, halftone maps, Bricolage Grotesque self-hosted from `story/fonts/`, SIL OFL). Product context in `PRODUCT.md`; direction contract in `.impeccable/surfaces/`.

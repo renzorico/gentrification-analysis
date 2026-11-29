@@ -140,6 +140,30 @@ def airbnb_counts(grid: gpd.GeoDataFrame) -> pd.DataFrame:
     )
 
 
+MAX_ALIASES = 12  # colonia names kept per cell for search
+
+
+def cell_names(grid: gpd.GeoDataFrame) -> pd.DataFrame:
+    """Name each cell after the colonias inside it (macrohoods such as Roma first)."""
+    path = RAW_DIR / "colonias.parquet"
+    if not path.exists():
+        return pd.DataFrame(index=grid["cell_id"], columns=["name", "aliases"])
+    colonias = pd.read_parquet(path)
+    colonias["name"] = colonias["name"].str.replace(r"^Colonia ", "", regex=True)
+    joined = points_in_cells(colonias, grid, "lon", "lat")
+    centroids = grid.set_index("cell_id").centroid
+    joined["dist"] = joined.geometry.distance(
+        gpd.GeoSeries(centroids.loc[joined["cell_id"]].values, index=joined.index)
+    )
+    joined["rank"] = (joined["subtype"] != "macrohood").astype(int)
+    joined = joined.sort_values(["cell_id", "rank", "dist"])
+    unique_names = joined.drop_duplicates(["cell_id", "name"])
+    return unique_names.groupby("cell_id").agg(
+        name=("name", "first"),
+        aliases=("name", lambda names: "|".join(names.iloc[:MAX_ALIASES])),
+    )
+
+
 def build() -> gpd.GeoDataFrame:
     agebs = load_census()
     grid = make_grid(agebs)
@@ -155,6 +179,7 @@ def build() -> gpd.GeoDataFrame:
         .join(census_by_cell(agebs, grid))
         .join(amenity_counts(grid))
         .join(airbnb_counts(grid))
+        .join(cell_names(grid))
     )
     count_columns = ["n_trend", "n_traditional", "n_airbnb", "n_airbnb_entire"]
     table[count_columns] = table[count_columns].fillna(0)
