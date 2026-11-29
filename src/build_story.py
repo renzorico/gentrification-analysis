@@ -19,7 +19,7 @@ STORY_DIR = Path(__file__).resolve().parents[1] / "story"
 SRC_DIR = STORY_DIR / "src"
 ARTIFACT_DIR = STORY_DIR / "artifact"
 WEB_DIR = STORY_DIR.parent / "web"
-SITE_URL = "https://matcha-index-theta.vercel.app"
+SITE_URL = "https://the-matcha-index.vercel.app"
 SHARE_CARD = STORY_DIR / "og.png"
 WEB_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "

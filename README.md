@@ -76,7 +76,7 @@ python -m http.server 8791 --directory story   # preview at http://localhost:879
 ```
 Artifact variant (D3 from cdnjs, `data.json` and `fonts/` beside the page): `python src/build_story.py --artifact` -> `story/artifact/`. Published privately at https://claude.ai/artifact/UmAeF4kMYn6xk5cYu6Es5a
 
-Website: **https://matcha-index-theta.vercel.app** (Vercel project `renzoricos-projects/matcha-index`).
+Website: **https://the-matcha-index.vercel.app** (Vercel project `renzoricos-projects/matcha-index`).
 ```bash
 python src/build_story.py --web            # -> web/ (gitignored): page, data, fonts, D3, og.png
 python src/make_share_card.py              # optional: regenerate story/og.png (needs Playwright)
