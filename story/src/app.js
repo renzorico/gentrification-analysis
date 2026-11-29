@@ -65,10 +65,18 @@ function flatOutlines(key) {
   return outlineCache.get(key);
 }
 
+/** The scored areas of a city, used to frame its maps (all areas if none are scored). */
+function scoredFrame(key) {
+  const collection = flatFeatures(key);
+  const scored = collection.features.filter(f => f.properties.reliable);
+  return scored.length ? { type: "FeatureCollection", features: scored } : collection;
+}
 /** Draw a city as two riso plates: green halftone (the index) and a blue outline plate, slightly off register. */
 function drawPlates(svg, key, width, height, pad) {
   const collection = flatFeatures(key);
-  const projection = d3.geoIdentity().reflectY(true).fitExtent([[pad, pad], [width - pad, height - pad]], collection);
+  // Frame the scored areas: big hatched outskirts (forests, rural districts) may run off the edge
+  // instead of shrinking the city into a corner of white space.
+  const projection = d3.geoIdentity().reflectY(true).fitExtent([[pad, pad], [width - pad, height - pad]], scoredFrame(key));
   const path = d3.geoPath(projection);
   const green = svg.append("g").attr("class", "plate-g");
   const shapes = green.selectAll("path").data(collection.features).join("path")
@@ -499,10 +507,10 @@ function drawMapKey() {
 /* ---------- Tour: one step per city drives the map ---------- */
 function cityFact(key) {
   const tests = DATA[key].tests || {};
-  if (tests.expat?.verdict === "holds") return "More expats, more matcha, even like for like.";
-  if (tests.foreign?.verdict === "opposite") return "Twist: more foreign residents, less matcha.";
-  if (tests.airbnb?.verdict === "holds") return "Matcha and tourist flats move in together.";
-  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats share the centre, nothing more.";
+  if (tests.expat?.verdict === "holds") return "More expats, more matcha, and not just because both sit in the centre.";
+  if (tests.foreign?.verdict === "opposite") return "Twist: neighbourhoods with more foreign residents have less matcha.";
+  if (tests.airbnb?.verdict === "holds") return "Where tourist flats go, matcha follows, in the centre and beyond it.";
+  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats both crowd the centre. Outside it, no link.";
   return "No tourist-flat or resident data here: just the map.";
 }
 /** Where on screen a step must sit to drive the map: mid-screen on desktop; on a phone,
@@ -582,7 +590,7 @@ function setupTimeline() {
   }, 0.2);
 }
 function timelineProjection(key, width, height) {
-  return d3.geoIdentity().reflectY(true).fitExtent([[10, 10], [width - 10, height - 10]], flatFeatures(key));
+  return d3.geoIdentity().reflectY(true).fitExtent([[10, 10], [width - 10, height - 10]], scoredFrame(key));
 }
 function renderTimelineChrome() {
   const series = timeline[timelineCity], city = DATA[timelineCity];
@@ -675,7 +683,7 @@ const CLAIMS = [
   { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
 ];
 const STAMPS = {
-  holds: { word: "True", note: "Still true like for like: central against central, outer against outer." },
+  holds: { word: "True", note: "Still true when central areas are only compared with central ones, outer with outer." },
   centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare like for like and the link disappears." },
   opposite: { word: "The opposite", note: "Like for like, more of them means less matcha." },
   none: { word: "No link", note: "No clear difference, like for like." },

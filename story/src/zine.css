@@ -55,7 +55,7 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   margin: 0; align-self: end;
   font-size: clamp(64px, 17vw, 290px);
   font-weight: 800; font-stretch: 75%; white-space: nowrap;
-  line-height: .8; letter-spacing: -.04em; text-transform: uppercase;
+  line-height: .8; letter-spacing: -.005em; word-spacing: .08em; text-transform: uppercase;
   pointer-events: none;
 }
 .overprint br { display: none; }
@@ -87,7 +87,7 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   position: relative; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
   min-height: 300px; align-self: stretch;
 }
-.hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .hero-art .tape { position: absolute; right: 4%; bottom: 4%; font-size: 20px; }
 
 /* ---------- Search ---------- */
@@ -151,6 +151,7 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 .tour-graphic { position: sticky; top: 5vh; height: 90vh; align-self: start; display: flex; flex-direction: column; gap: 12px; }
 #map { position: relative; flex: 1; min-height: 0; }
 #map > svg, #map > .stickers { position: absolute; inset: 0; }
+#map > svg { overflow: hidden; }
 #map > .leaving { opacity: 0; transition: opacity .38s var(--ease-out); pointer-events: none; }
 .map-city { font: 800 30px var(--display); font-stretch: 75%; fill: var(--ink-black); letter-spacing: -.02em; }
 .tour-steps { padding: 25vh 0 30vh; }
@@ -433,3 +434,20 @@ em.pink { color: var(--ink-pink) !important; }
   .waffle-tag { width: auto; }
   .byline { top: 14px; font-size: 14px; }
 }
+
+/* Pages: no forced scrolling, but every section opens on a perforated cut line with a folio,
+   so you always know where one page ends and the next begins. */
+main { counter-reset: page; }
+main > [data-page] { position: relative; counter-increment: page; margin-top: clamp(56px, 10vh, 120px); padding-bottom: clamp(24px, 6vh, 64px); }
+main > [data-page]::before {
+  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter));
+  border-top: 2px dashed color-mix(in srgb, var(--ink-black) 35%, var(--stock));
+}
+main > [data-page]::after {
+  content: counter(page, decimal-leading-zero) " / 07  " attr(data-page);
+  position: absolute; top: 0; left: 0; transform: translateY(-50%) rotate(-1.2deg);
+  padding: 4px 12px; white-space: pre;
+  font: 700 14px var(--display); font-stretch: 85%; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--stock); background: var(--ink-black);
+}
+.joke, .tour, .spread, .colophon { padding-top: clamp(64px, 11vh, 120px); }

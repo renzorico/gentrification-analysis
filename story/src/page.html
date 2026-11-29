@@ -35,10 +35,10 @@
 </header>
 
 <main>
-  <section class="joke" id="joke" aria-labelledby="joke-title">
+  <section class="joke" id="joke" data-page="The idea" aria-labelledby="joke-title">
     <div class="quote">
-      <h2 id="joke-title">The hunch: when a neighbourhood changes, the corner bar turns into a matcha bar.</h2>
-      <p class="quote-sub">We put it to the test with <b id="joke-count"></b> shops, bars and studios in eight cities.</p>
+      <h2 id="joke-title">You know the story: the corner bar closes and a matcha bar opens.</h2>
+      <p class="quote-sub">Is it true? We checked <b id="joke-count"></b> shops, bars and studios in eight cities.</p>
     </div>
     <div class="sorter" id="sorter" role="img" aria-label="Every place sorted into two piles: trend (green) and traditional (blue)."></div>
     <div class="piles">
@@ -48,7 +48,7 @@
     <div class="formula" id="formula"></div>
   </section>
 
-  <section class="tour" id="map-section" aria-labelledby="tour-title">
+  <section class="tour" id="map-section" data-page="Eight cities" aria-labelledby="tour-title">
     <h2 id="tour-title">Eight cities, one question: <em>where is the matcha?</em></h2>
     <div class="tour-body">
       <div class="tour-graphic">
@@ -63,7 +63,7 @@
     </div>
   </section>
 
-  <section class="spread timeline" id="timeline" aria-labelledby="timeline-title">
+  <section class="spread timeline" id="timeline" data-page="Tourist flats" aria-labelledby="timeline-title">
     <h2 id="timeline-title">Then came the <em class="pink">tourist flats</em>.</h2>
     <p class="caption" id="timeline-caption"></p>
     <div class="timeline-stage">
@@ -78,14 +78,14 @@
     <div class="tabs" id="timeline-cities" role="group" aria-label="City"></div>
   </section>
 
-  <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
+  <section class="spread verdict" id="verdict" data-page="The verdict" aria-labelledby="verdict-title">
     <h2 id="verdict-title">So, is the joke <em>true</em>?</h2>
     <p class="caption">Each stamp is one city. Tap it to see the numbers.</p>
     <div class="board" id="board" role="grid"></div>
     <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
 
-  <section class="spread" aria-labelledby="bcn-title">
+  <section class="spread" aria-labelledby="bcn-title" data-page="Barcelona">
     <h2 id="bcn-title"></h2>
     <div class="switch" id="bcn-switch" role="group" aria-label="Compare the Matcha Index with"></div>
     <div class="bcn-stage">
@@ -94,14 +94,14 @@
     </div>
   </section>
 
-  <section class="spread game" id="game" aria-labelledby="game-title">
+  <section class="spread game" id="game" data-page="Your turn" aria-labelledby="game-title">
     <h2 id="game-title">Your turn: <em>which is more matcha?</em></h2>
     <div class="score" id="game-score" aria-live="polite"></div>
     <div class="duel" id="duel"></div>
     <div class="game-actions" id="game-actions"></div>
   </section>
 
-  <footer class="colophon" aria-labelledby="colophon-title">
+  <footer class="colophon" data-page="The method" aria-labelledby="colophon-title">
     <h2 id="colophon-title">How we brewed it</h2>
     <ol class="steps">
       <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026. Chains count as neither trend nor traditional.</li>

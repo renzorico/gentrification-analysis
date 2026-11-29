@@ -67,7 +67,7 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   margin: 0; align-self: end;
   font-size: clamp(64px, 17vw, 290px);
   font-weight: 800; font-stretch: 75%; white-space: nowrap;
-  line-height: .8; letter-spacing: -.04em; text-transform: uppercase;
+  line-height: .8; letter-spacing: -.005em; word-spacing: .08em; text-transform: uppercase;
   pointer-events: none;
 }
 .overprint br { display: none; }
@@ -99,7 +99,7 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   position: relative; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
   min-height: 300px; align-self: stretch;
 }
-.hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .hero-art .tape { position: absolute; right: 4%; bottom: 4%; font-size: 20px; }
 
 /* ---------- Search ---------- */
@@ -163,6 +163,7 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 .tour-graphic { position: sticky; top: 5vh; height: 90vh; align-self: start; display: flex; flex-direction: column; gap: 12px; }
 #map { position: relative; flex: 1; min-height: 0; }
 #map > svg, #map > .stickers { position: absolute; inset: 0; }
+#map > svg { overflow: hidden; }
 #map > .leaving { opacity: 0; transition: opacity .38s var(--ease-out); pointer-events: none; }
 .map-city { font: 800 30px var(--display); font-stretch: 75%; fill: var(--ink-black); letter-spacing: -.02em; }
 .tour-steps { padding: 25vh 0 30vh; }
@@ -446,6 +447,23 @@ em.pink { color: var(--ink-pink) !important; }
   .byline { top: 14px; font-size: 14px; }
 }
 
+/* Pages: no forced scrolling, but every section opens on a perforated cut line with a folio,
+   so you always know where one page ends and the next begins. */
+main { counter-reset: page; }
+main > [data-page] { position: relative; counter-increment: page; margin-top: clamp(56px, 10vh, 120px); padding-bottom: clamp(24px, 6vh, 64px); }
+main > [data-page]::before {
+  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter));
+  border-top: 2px dashed color-mix(in srgb, var(--ink-black) 35%, var(--stock));
+}
+main > [data-page]::after {
+  content: counter(page, decimal-leading-zero) " / 07  " attr(data-page);
+  position: absolute; top: 0; left: 0; transform: translateY(-50%) rotate(-1.2deg);
+  padding: 4px 12px; white-space: pre;
+  font: 700 14px var(--display); font-stretch: 85%; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--stock); background: var(--ink-black);
+}
+.joke, .tour, .spread, .colophon { padding-top: clamp(64px, 11vh, 120px); }
+
 </style>
 </head>
 <body>
@@ -471,10 +489,10 @@ em.pink { color: var(--ink-pink) !important; }
 </header>
 
 <main>
-  <section class="joke" id="joke" aria-labelledby="joke-title">
+  <section class="joke" id="joke" data-page="The idea" aria-labelledby="joke-title">
     <div class="quote">
-      <h2 id="joke-title">The hunch: when a neighbourhood changes, the corner bar turns into a matcha bar.</h2>
-      <p class="quote-sub">We put it to the test with <b id="joke-count"></b> shops, bars and studios in eight cities.</p>
+      <h2 id="joke-title">You know the story: the corner bar closes and a matcha bar opens.</h2>
+      <p class="quote-sub">Is it true? We checked <b id="joke-count"></b> shops, bars and studios in eight cities.</p>
     </div>
     <div class="sorter" id="sorter" role="img" aria-label="Every place sorted into two piles: trend (green) and traditional (blue)."></div>
     <div class="piles">
@@ -484,7 +502,7 @@ em.pink { color: var(--ink-pink) !important; }
     <div class="formula" id="formula"></div>
   </section>
 
-  <section class="tour" id="map-section" aria-labelledby="tour-title">
+  <section class="tour" id="map-section" data-page="Eight cities" aria-labelledby="tour-title">
     <h2 id="tour-title">Eight cities, one question: <em>where is the matcha?</em></h2>
     <div class="tour-body">
       <div class="tour-graphic">
@@ -499,7 +517,7 @@ em.pink { color: var(--ink-pink) !important; }
     </div>
   </section>
 
-  <section class="spread timeline" id="timeline" aria-labelledby="timeline-title">
+  <section class="spread timeline" id="timeline" data-page="Tourist flats" aria-labelledby="timeline-title">
     <h2 id="timeline-title">Then came the <em class="pink">tourist flats</em>.</h2>
     <p class="caption" id="timeline-caption"></p>
     <div class="timeline-stage">
@@ -514,14 +532,14 @@ em.pink { color: var(--ink-pink) !important; }
     <div class="tabs" id="timeline-cities" role="group" aria-label="City"></div>
   </section>
 
-  <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
+  <section class="spread verdict" id="verdict" data-page="The verdict" aria-labelledby="verdict-title">
     <h2 id="verdict-title">So, is the joke <em>true</em>?</h2>
     <p class="caption">Each stamp is one city. Tap it to see the numbers.</p>
     <div class="board" id="board" role="grid"></div>
     <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
 
-  <section class="spread" aria-labelledby="bcn-title">
+  <section class="spread" aria-labelledby="bcn-title" data-page="Barcelona">
     <h2 id="bcn-title"></h2>
     <div class="switch" id="bcn-switch" role="group" aria-label="Compare the Matcha Index with"></div>
     <div class="bcn-stage">
@@ -530,14 +548,14 @@ em.pink { color: var(--ink-pink) !important; }
     </div>
   </section>
 
-  <section class="spread game" id="game" aria-labelledby="game-title">
+  <section class="spread game" id="game" data-page="Your turn" aria-labelledby="game-title">
     <h2 id="game-title">Your turn: <em>which is more matcha?</em></h2>
     <div class="score" id="game-score" aria-live="polite"></div>
     <div class="duel" id="duel"></div>
     <div class="game-actions" id="game-actions"></div>
   </section>
 
-  <footer class="colophon" aria-labelledby="colophon-title">
+  <footer class="colophon" data-page="The method" aria-labelledby="colophon-title">
     <h2 id="colophon-title">How we brewed it</h2>
     <ol class="steps">
       <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026. Chains count as neither trend nor traditional.</li>
@@ -633,10 +651,18 @@ function flatOutlines(key) {
   return outlineCache.get(key);
 }
 
+/** The scored areas of a city, used to frame its maps (all areas if none are scored). */
+function scoredFrame(key) {
+  const collection = flatFeatures(key);
+  const scored = collection.features.filter(f => f.properties.reliable);
+  return scored.length ? { type: "FeatureCollection", features: scored } : collection;
+}
 /** Draw a city as two riso plates: green halftone (the index) and a blue outline plate, slightly off register. */
 function drawPlates(svg, key, width, height, pad) {
   const collection = flatFeatures(key);
-  const projection = d3.geoIdentity().reflectY(true).fitExtent([[pad, pad], [width - pad, height - pad]], collection);
+  // Frame the scored areas: big hatched outskirts (forests, rural districts) may run off the edge
+  // instead of shrinking the city into a corner of white space.
+  const projection = d3.geoIdentity().reflectY(true).fitExtent([[pad, pad], [width - pad, height - pad]], scoredFrame(key));
   const path = d3.geoPath(projection);
   const green = svg.append("g").attr("class", "plate-g");
   const shapes = green.selectAll("path").data(collection.features).join("path")
@@ -1067,10 +1093,10 @@ function drawMapKey() {
 /* ---------- Tour: one step per city drives the map ---------- */
 function cityFact(key) {
   const tests = DATA[key].tests || {};
-  if (tests.expat?.verdict === "holds") return "More expats, more matcha, even like for like.";
-  if (tests.foreign?.verdict === "opposite") return "Twist: more foreign residents, less matcha.";
-  if (tests.airbnb?.verdict === "holds") return "Matcha and tourist flats move in together.";
-  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats share the centre, nothing more.";
+  if (tests.expat?.verdict === "holds") return "More expats, more matcha, and not just because both sit in the centre.";
+  if (tests.foreign?.verdict === "opposite") return "Twist: neighbourhoods with more foreign residents have less matcha.";
+  if (tests.airbnb?.verdict === "holds") return "Where tourist flats go, matcha follows, in the centre and beyond it.";
+  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats both crowd the centre. Outside it, no link.";
   return "No tourist-flat or resident data here: just the map.";
 }
 /** Where on screen a step must sit to drive the map: mid-screen on desktop; on a phone,
@@ -1150,7 +1176,7 @@ function setupTimeline() {
   }, 0.2);
 }
 function timelineProjection(key, width, height) {
-  return d3.geoIdentity().reflectY(true).fitExtent([[10, 10], [width - 10, height - 10]], flatFeatures(key));
+  return d3.geoIdentity().reflectY(true).fitExtent([[10, 10], [width - 10, height - 10]], scoredFrame(key));
 }
 function renderTimelineChrome() {
   const series = timeline[timelineCity], city = DATA[timelineCity];
@@ -1243,7 +1269,7 @@ const CLAIMS = [
   { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
 ];
 const STAMPS = {
-  holds: { word: "True", note: "Still true like for like: central against central, outer against outer." },
+  holds: { word: "True", note: "Still true when central areas are only compared with central ones, outer with outer." },
   centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare like for like and the link disappears." },
   opposite: { word: "The opposite", note: "Like for like, more of them means less matcha." },
   none: { word: "No link", note: "No clear difference, like for like." },
