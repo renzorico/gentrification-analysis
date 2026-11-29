@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:">
 <title>The Matcha Index</title>
-<meta name="description" content="Where the oat flat white is catching up with the corner bar: trend shops vs traditional ones in every neighbourhood of Barcelona, Madrid, Lisbon, Paris, Berlin, Mexico City, Bogotá and Medellín.">
+<meta name="description" content="Matcha bars vs corner bars: trend shops against traditional ones in every neighbourhood of Barcelona, Madrid, Lisbon, Paris, Berlin, Mexico City, Bogotá and Medellín.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='8' r='6' fill='%2300a95c'/%3E%3Ccircle cx='9' cy='8' r='6' fill='%23ff48b0' fill-opacity='.7'/%3E%3C/svg%3E">
 <style>
 /*FONTS*/
@@ -23,7 +23,7 @@
     <span class="plate plate-pink" aria-hidden="true">Matcha <br>Index</span>
     <span class="plate plate-green" aria-hidden="true">Matcha <br>Index</span>
   </h1>
-  <p class="hook">Where the oat flat white is catching up with the corner bar. <span id="hero-count"></span></p>
+  <p class="hook">Matcha bars vs corner bars, neighbourhood by neighbourhood. <span id="hero-count"></span></p>
   <div class="search" id="search">
     <label class="sr-only" for="q">Find your neighbourhood</label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Find your neighbourhood"
@@ -35,10 +35,11 @@
 </header>
 
 <main>
-  <section class="joke" id="joke" data-page="The idea" aria-labelledby="joke-title">
+  <section class="joke" id="joke" aria-labelledby="joke-title">
+    <p class="chapter" data-label="The question"><span>01</span> The question</p>
     <div class="quote">
-      <h2 id="joke-title">You know the story: the corner bar closes and a matcha bar opens.</h2>
-      <p class="quote-sub">Is it true? We checked <b id="joke-count"></b> shops, bars and studios in eight cities.</p>
+      <h2 id="joke-title">When the corner bar becomes a matcha bar, <em>who moved in?</em></h2>
+      <p class="quote-sub">First we sorted <b id="joke-count"></b> shops, bars and studios in eight cities into two piles.</p>
     </div>
     <div class="sorter" id="sorter" role="img" aria-label="Every place sorted into two piles: trend (green) and traditional (blue)."></div>
     <div class="piles">
@@ -48,7 +49,8 @@
     <div class="formula" id="formula"></div>
   </section>
 
-  <section class="tour" id="map-section" data-page="Eight cities" aria-labelledby="tour-title">
+  <section class="tour" id="map-section" aria-labelledby="tour-title">
+    <p class="chapter" data-label="Eight cities"><span>02</span> Eight cities</p>
     <h2 id="tour-title">Eight cities, one question: <em>where is the matcha?</em></h2>
     <div class="tour-body">
       <div class="tour-graphic">
@@ -63,7 +65,8 @@
     </div>
   </section>
 
-  <section class="spread timeline" id="timeline" data-page="Tourist flats" aria-labelledby="timeline-title">
+  <section class="spread timeline" id="timeline" aria-labelledby="timeline-title">
+    <p class="chapter" data-label="Tourist flats"><span>03</span> Tourist flats</p>
     <h2 id="timeline-title">Then came the <em class="pink">tourist flats</em>.</h2>
     <p class="caption" id="timeline-caption"></p>
     <div class="timeline-stage">
@@ -78,42 +81,50 @@
     <div class="tabs" id="timeline-cities" role="group" aria-label="City"></div>
   </section>
 
-  <section class="spread verdict" id="verdict" data-page="The verdict" aria-labelledby="verdict-title">
-    <h2 id="verdict-title">So, is the joke <em>true</em>?</h2>
+  <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
+    <p class="chapter" data-label="Who moved in"><span>04</span> Who moved in</p>
+    <h2 id="verdict-title">So, <em>who moved in?</em></h2>
+    <div class="fair">
+      <svg class="fair-rings" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>
+      <p><b>A fair fight.</b> Matcha bars, expats and tourist flats all pile up in the city centre, so they would look linked even if they weren't. Every verdict below compares <b>centre with centre and outskirts with outskirts</b>.</p>
+    </div>
     <p class="caption">Each stamp is one city. Tap it to see the numbers.</p>
     <div class="board" id="board" role="grid"></div>
     <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
 
-  <section class="spread" aria-labelledby="bcn-title" data-page="Barcelona">
+  <section class="spread" id="bcn-section" aria-labelledby="bcn-title">
+    <p class="chapter" data-label="Barcelona"><span>05</span> Barcelona up close</p>
     <h2 id="bcn-title"></h2>
-    <div class="switch" id="bcn-switch" role="group" aria-label="Compare the Matcha Index with"></div>
-    <div class="bcn-stage">
-      <div id="bcn" class="chart"></div>
-      <div class="rho" id="bcn-rho" aria-live="polite"></div>
-    </div>
+    <p class="caption" id="bcn-caption">Three maps of the same barris. Which one looks like the matcha map? Hover a barri to find it in all three.</p>
+    <div class="trio" id="bcn"></div>
   </section>
 
-  <section class="spread game" id="game" data-page="Your turn" aria-labelledby="game-title">
+  <section class="spread game" id="game" aria-labelledby="game-title">
+    <p class="chapter" data-label="Your turn"><span>06</span> Your turn</p>
     <h2 id="game-title">Your turn: <em>which is more matcha?</em></h2>
-    <div class="score" id="game-score" aria-live="polite"></div>
+    <p class="caption">Ten pairs from different cities. Pick the neighbourhood with the bigger share of trend places. The pink shape shows where it sits in its city.<span class="keys-hint"> Keys: ← →.</span></p>
+    <div class="game-bar"><div class="pips" id="game-pips" aria-hidden="true"></div><div class="score" id="game-score" aria-live="polite"></div></div>
     <div class="duel" id="duel"></div>
+    <p class="game-insight" id="game-insight" aria-live="polite"></p>
     <div class="game-actions" id="game-actions"></div>
   </section>
 
-  <footer class="colophon" data-page="The method" aria-labelledby="colophon-title">
+  <footer class="colophon" id="colophon" aria-labelledby="colophon-title">
+    <p class="chapter" data-label="How it's made"><span>07</span> How it’s made</p>
     <h2 id="colophon-title">How we brewed it</h2>
     <ol class="steps">
       <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026. Chains count as neither trend nor traditional.</li>
       <li><b>Score.</b> Matcha Index = trend places ÷ (trend + traditional), for every neighbourhood with 30 or more places.</li>
       <li><b>People.</b> Residents by nationality from the city registers of Barcelona, Madrid and Berlin, and the 2023 French census for Paris.</li>
       <li><b>Tourist flats.</b> Entire-home Airbnbs per km², Inside Airbnb, September 2026 (per 100 homes in Mexico City).</li>
-      <li><b>Like for like.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares central with central and outer with outer (Spearman partial correlation on distance to the centre, p < 0.05).</li>
+      <li><b>Centre vs centre.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares central areas with central ones and outer with outer (Spearman partial correlation on distance to the centre, p < 0.05).</li>
     </ol>
     <p class="caveat" id="caveat"></p>
     <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data · Made by <a href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">Renzo Rico</a></p>
   </footer>
 </main>
+<nav class="chapters" id="chapters" aria-label="Sections"></nav>
 <div id="tip" role="status"></div>
 
 <script>

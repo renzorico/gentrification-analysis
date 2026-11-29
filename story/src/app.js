@@ -5,7 +5,6 @@ const CITY_KEYS = Object.keys(DATA);
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MOTION_MS = 650;
 const EASE = d3.easeExpOut;
-const P_SIGNIFICANT = 0.05;
 
 // Halftone screen: one dot per cell, dot radius grows with the Matcha Index.
 const BIN_EDGES = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35];
@@ -14,20 +13,15 @@ const SCREEN_ANGLE = 15; // riso green screen angle, degrees
 const DOT_RADII = [0.45, 0.85, 1.2, 1.5, 1.8, 2.1, 2.45, 2.85];
 const HERO_CYCLE_MS = 3600;
 const TOP_STICKERS = 3;
-const MAP_MIN_HEIGHT = 300;
-const AXIS_ROOM = 58; // px under a chart for tick labels plus the axis title
 const NARROW = 640; // px; below this charts drop secondary labels
 const STICKER_PAD = 6;
-const MAP_MAX_HEIGHT = 700;
 
 const pct = value => `${Math.round(value * 100)}%`;
-const signed = value => (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(2);
 const fmt = d3.format(",");
 const levelOf = value => d3.bisectRight(BIN_EDGES, value);
 const fold = text => (text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const reliableAreas = key => DATA[key].geo.features.filter(f => f.properties.reliable && f.properties.name);
 const ranked = key => reliableAreas(key).slice().sort((a, b) => b.properties.index - a.properties.index);
-const correlation = (key, prefix) => DATA[key].correlations.find(row => row.variable.startsWith(prefix));
 const listJoin = items => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /* ---------- Inks: halftone patterns shared by every map ---------- */
@@ -39,6 +33,13 @@ function buildInks() {
       .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", `rotate(${SCREEN_ANGLE})`);
     pattern.append("circle").attr("cx", SCREEN_CELL / 2).attr("cy", SCREEN_CELL / 2).attr("r", radius).attr("fill", INK.green);
   });
+  // Rank screens in blue and pink, for maps compared side by side with the matcha one.
+  [["blue", INK.blue], ["pink", INK.pink]].forEach(([name, colour]) => DOT_RADII.forEach((radius, level) => {
+    const pattern = defs.append("pattern").attr("id", `screen-${name}-${level}`)
+      .attr("width", SCREEN_CELL).attr("height", SCREEN_CELL)
+      .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", `rotate(${SCREEN_ANGLE})`);
+    pattern.append("circle").attr("cx", SCREEN_CELL / 2).attr("cy", SCREEN_CELL / 2).attr("r", radius).attr("fill", colour);
+  }));
   const hatch = defs.append("pattern").attr("id", "screen-none")
     .attr("width", 5).attr("height", 5).attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)");
   hatch.append("line").attr("x1", 0).attr("y1", 0).attr("x2", 0).attr("y2", 5).attr("stroke", INK.blue).attr("stroke-width", 0.7).attr("stroke-opacity", 0.35);
@@ -65,18 +66,18 @@ function flatOutlines(key) {
   return outlineCache.get(key);
 }
 
-/** The scored areas of a city, used to frame its maps (all areas if none are scored). */
-function scoredFrame(key) {
+/** Fit the scored areas to the box. Unscored rural fringes (El Pardo, Sumapaz, Medellín's
+ * corregimientos) would otherwise shrink the city to a corner; they bleed off the edge instead. */
+function cityProjection(key, width, height, pad) {
   const collection = flatFeatures(key);
   const scored = collection.features.filter(f => f.properties.reliable);
-  return scored.length ? { type: "FeatureCollection", features: scored } : collection;
+  const target = scored.length ? { type: "FeatureCollection", features: scored } : collection;
+  return d3.geoIdentity().reflectY(true).fitExtent([[pad, pad], [width - pad, height - pad]], target);
 }
 /** Draw a city as two riso plates: green halftone (the index) and a blue outline plate, slightly off register. */
 function drawPlates(svg, key, width, height, pad) {
   const collection = flatFeatures(key);
-  // Frame the scored areas: big hatched outskirts (forests, rural districts) may run off the edge
-  // instead of shrinking the city into a corner of white space.
-  const projection = d3.geoIdentity().reflectY(true).fitExtent([[pad, pad], [width - pad, height - pad]], scoredFrame(key));
+  const projection = cityProjection(key, width, height, pad);
   const path = d3.geoPath(projection);
   const green = svg.append("g").attr("class", "plate-g");
   const shapes = green.selectAll("path").data(collection.features).join("path")
@@ -277,27 +278,46 @@ function drawSorter() {
   });
 }
 
-/** The index, said with squares: 10 places in the most matcha neighbourhood and in the
- * median one, then every neighbourhood on one line so the two can be told apart. */
-const STRIP_MAX = 0.5;
+/** The index, said with squares: 10 places in the median neighbourhood and in the most
+ * matcha one, then every neighbourhood as one dot in a swarm so the two can be told apart. */
+const SWARM_PAD = 14; // px around the swarm for the end dots and labels
+const SWARM_LABEL_ROOM = 40; // px above the swarm for the median and max tags
+function dodge(items, position, radius) {
+  // Beeswarm: each dot (in x order) takes the free spot closest to the middle line.
+  const diameter2 = (radius * 2) ** 2, placed = [];
+  return items.slice().sort((a, b) => position(a) - position(b)).map(item => {
+    const cx = position(item);
+    const near = placed.filter(q => Math.abs(q.cx - cx) < radius * 2);
+    const candidates = [0, ...near.flatMap(q => { const dy = Math.sqrt(diameter2 - (q.cx - cx) ** 2); return [q.cy + dy, q.cy - dy]; })]
+      .sort((m, n) => Math.abs(m) - Math.abs(n));
+    const cy = candidates.find(y => near.every(q => (q.cx - cx) ** 2 + (q.cy - y) ** 2 >= diameter2 - 0.01));
+    const dot = { ...item, cx, cy };
+    placed.push(dot);
+    return dot;
+  });
+}
+let swarmCity = null;
 function drawFormula() {
   const root = document.getElementById("formula");
   root.innerHTML = "";
   // Every scored area counts here, named or not (Mexico City has a few unnamed cells).
-  const scored = CITY_KEYS.flatMap(key => DATA[key].geo.features.filter(f => f.properties.reliable).map(feature => ({ key, feature })));
-  const leader = scored.reduce((a, b) => (b.feature.properties.index > a.feature.properties.index ? b : a));
-  const median = d3.median(scored, s => s.feature.properties.index);
-  const rows = [
-    { tag: "The max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.feature.properties.index, note: "the most matcha neighbourhood of all eight cities" },
-    { tag: "The median", kind: "median", label: "The middle neighbourhood", value: median, note: `half of the ${fmt(scored.length)} neighbourhoods score less, half more` },
-  ];
+  const scored = CITY_KEYS.flatMap(key => DATA[key].geo.features.filter(f => f.properties.reliable)
+    .map(feature => ({ key, feature, value: feature.properties.index })));
+  const leader = scored.reduce((a, b) => (b.value > a.value ? b : a));
+  const median = d3.median(scored, s => s.value);
   const intro = document.createElement("p");
   intro.className = "formula-intro";
   intro.innerHTML = "The <b>Matcha Index</b> is the green share: out of every 10 places, how many are trend.";
   root.append(intro);
-  rows.forEach(row => {
-    const line = document.createElement("div");
-    line.className = `waffle-row ${row.kind}`;
+  const cards = document.createElement("div");
+  cards.className = "waffles";
+  root.append(cards);
+  [
+    { tag: "Median", kind: "median", label: "The typical neighbourhood", value: median, note: `half of all ${fmt(scored.length)} score less, half more` },
+    { tag: "Max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.value, note: "the most matcha neighbourhood of all eight cities" },
+  ].forEach(row => {
+    const card = document.createElement("div");
+    card.className = `waffle-card ${row.kind}`;
     const tag = document.createElement("span");
     tag.className = "waffle-tag";
     tag.textContent = row.tag;
@@ -311,39 +331,78 @@ function drawFormula() {
       cells.append(cell);
     }
     const text = document.createElement("p");
-    text.innerHTML = "<b></b> <span></span><small></small>";
+    text.innerHTML = "<b></b><span></span><small></small>";
     text.children[0].textContent = pct(row.value);
     text.children[1].textContent = row.label;
     text.children[2].textContent = row.note;
-    line.append(tag, cells, text);
-    root.append(line);
+    card.append(tag, cells, text);
+    cards.append(card);
   });
-  // Every neighbourhood on one line: the median sits in the crowd, the max far out on its own.
-  const strip = document.createElement("div");
-  strip.className = "strip";
-  root.append(strip);
-  const width = strip.clientWidth, height = 86, plotTop = 26, plotBottom = 62;
-  const x = d3.scaleLinear().domain([0, STRIP_MAX]).range([6, width - 6]);
-  const svg = d3.select(strip).append("svg").attr("width", width).attr("height", height)
-    .attr("role", "img").attr("aria-label", `All ${scored.length} neighbourhoods by Matcha Index: median ${pct(median)}, maximum ${pct(leader.feature.properties.index)}.`);
-  const jitter = d3.randomLcg(11);
-  const dots = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(scored).join("circle")
-    .attr("r", 2.6).attr("fill", INK.green).attr("fill-opacity", 0.45)
-    .attr("cy", () => plotTop + 6 + jitter() * (plotBottom - plotTop - 12))
-    .attr("cx", s => x(s.feature.properties.index));
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${plotBottom + 6})`)
-    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format(".0%")).tickSize(0)).call(g => g.select(".domain").remove());
-  svg.append("line").attr("x1", x(median)).attr("x2", x(median)).attr("y1", plotTop - 6).attr("y2", plotBottom)
-    .attr("stroke", INK.blue).attr("stroke-width", 3);
-  svg.append("text").attr("class", "lab-name").attr("x", x(median)).attr("y", plotTop - 10).attr("text-anchor", "middle").attr("fill", INK.blue).text(`median ${pct(median)}`);
-  const maxX = x(leader.feature.properties.index);
-  svg.append("circle").attr("cx", maxX).attr("cy", (plotTop + plotBottom) / 2).attr("r", 7).attr("fill", INK.pink);
-  svg.append("text").attr("class", "lab-name").attr("x", maxX).attr("y", plotTop - 10).attr("text-anchor", "middle").text(`max ${pct(leader.feature.properties.index)}`);
+
+  // The swarm: one dot per neighbourhood; the median sits in the crowd, the max far out alone.
+  const swarm = document.createElement("div");
+  swarm.className = "swarm";
+  root.append(swarm);
+  const width = swarm.clientWidth, narrow = width < NARROW;
+  const radius = narrow ? 2.4 : 4;
+  const x = d3.scaleLinear().domain([0, Math.ceil(leader.value * 10) / 10]).range([SWARM_PAD, width - SWARM_PAD]);
+  const dots = dodge(scored, s => x(s.value), radius + 0.4);
+  const spread = d3.max(dots, d => Math.abs(d.cy)) + radius;
+  const middle = SWARM_LABEL_ROOM + spread, axisY = middle + spread + 8;
+  const height = axisY + 26;
+  const svg = d3.select(swarm).append("svg").attr("width", width).attr("height", height)
+    .attr("role", "img").attr("aria-label", `All ${scored.length} neighbourhoods by Matcha Index: median ${pct(median)}, maximum ${pct(leader.value)}.`);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${axisY})`)
+    .call(d3.axisBottom(x).ticks(narrow ? 4 : 8).tickFormat(d3.format(".0%")).tickSize(0)).call(g => g.select(".domain").remove());
+  const medianLine = svg.append("line").attr("x1", x(median)).attr("x2", x(median)).attr("y1", SWARM_LABEL_ROOM - 6).attr("y2", axisY - 4)
+    .attr("stroke", INK.blue).attr("stroke-width", 3).attr("stroke-linecap", "round");
+  const medianTag = svg.append("text").attr("class", "swarm-tag median").attr("x", x(median)).attr("y", SWARM_LABEL_ROOM - 14)
+    .attr("text-anchor", "middle").text(`median ${pct(median)}`);
+  const marks = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(dots).join("circle")
+    .attr("class", "swarm-dot").attr("r", radius).attr("cx", d => d.cx).attr("cy", d => middle + d.cy)
+    .attr("fill", d => (d === dots.find(q => q.feature === leader.feature) ? INK.pink : INK.green))
+    .on("pointerenter", function (event, d) {
+      d3.select(this).raise().attr("r", radius * 2);
+      showTip(event, d.feature.properties.name ? shortName(d.feature.properties.name) : `A ${DATA[d.key].unit}`, `${DATA[d.key].name} · ${pct(d.value)} matcha`);
+    })
+    .on("pointermove", (event, d) => showTip(event, d.feature.properties.name ? shortName(d.feature.properties.name) : `A ${DATA[d.key].unit}`, `${DATA[d.key].name} · ${pct(d.value)} matcha`))
+    .on("pointerleave", function () { d3.select(this).attr("r", radius); hideTip(); })
+    .on("click", (_, d) => openCity(d.key, d.feature));
+  const maxDot = dots.find(d => d.feature === leader.feature);
+  const maxTag = svg.append("text").attr("class", "swarm-tag max").attr("x", Math.min(maxDot.cx, width - SWARM_PAD)).attr("y", SWARM_LABEL_ROOM - 14)
+    .attr("text-anchor", "end").text(`max ${pct(leader.value)}`);
+  const maxLeader = svg.append("line").attr("x1", maxDot.cx).attr("x2", maxDot.cx).attr("y1", SWARM_LABEL_ROOM - 6).attr("y2", middle + maxDot.cy - radius - 3)
+    .attr("stroke", INK.pink).attr("stroke-width", 2).attr("stroke-dasharray", "3 3");
+
+  // City chips: light up one city's neighbourhoods in the swarm.
+  const chips = document.createElement("div");
+  chips.className = "tabs swarm-cities";
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", "Highlight a city");
+  root.append(chips);
+  const highlight = () => {
+    marks.classed("faded", d => swarmCity !== null && d.key !== swarmCity);
+    d3.select(chips).selectAll("button").attr("aria-pressed", key => String(key === swarmCity));
+  };
+  d3.select(chips).selectAll("button").data(CITY_KEYS).join("button")
+    .attr("class", "pill").attr("type", "button").text(key => DATA[key].name)
+    .on("click", (_, key) => { swarmCity = swarmCity === key ? null : key; highlight(); });
+  highlight();
+
   const reveal = () => {
     root.classList.add("shown");
-    if (!REDUCED) dots.attr("cx", x(0)).transition().delay((_, i) => i).duration(MOTION_MS * 1.5).ease(EASE).attr("cx", s => x(s.feature.properties.index));
+    if (REDUCED) return;
+    // Dots rain down onto the line in a left-to-right wave, then the two markers land.
+    const wave = MOTION_MS * 2.2;
+    marks.attr("cy", d => middle + d.cy - 160 - Math.random() * 60).attr("opacity", 0)
+      .transition().delay(d => (d.cx / width) * wave).duration(MOTION_MS * 1.3).ease(d3.easeBounceOut)
+      .attr("cy", d => middle + d.cy).attr("opacity", 1);
+    const after = wave + MOTION_MS;
+    medianLine.attr("y2", SWARM_LABEL_ROOM - 6).transition().delay(after).duration(MOTION_MS).ease(EASE).attr("y2", axisY - 4);
+    [medianTag, maxTag].forEach((tag, i) => tag.attr("opacity", 0).transition().delay(after + i * 250).duration(MOTION_MS).attr("opacity", 1));
+    maxLeader.attr("opacity", 0).transition().delay(after + 250).duration(MOTION_MS).attr("opacity", 1);
   };
-  if (REDUCED) root.classList.add("shown"); else onView(root, reveal);
+  if (REDUCED) root.classList.add("shown"); else onView(swarm, reveal);
 }
 
 /* ---------- City map (inside the tour) ---------- */
@@ -470,26 +529,31 @@ function renderCard(feature, rank) {
     parent.append(el);
     return el;
   };
-  add("div", "name", p.name ? shortName(p.name) : `A ${city.unit} in ${city.name}`);
-  add("div", "group", [p.group, city.name].filter(Boolean).join(" · "));
-  if (!p.reliable) { add("div", "none", `Only ${p.trend + p.traditional} places here, too few to score.`); return; }
-  const big = add("div", "big", pct(p.index));
+  const who = add("div", "card-id");
+  add("div", "name", p.name ? shortName(p.name) : `A ${city.unit} in ${city.name}`, who);
+  add("div", "group", [p.group, city.name].filter(Boolean).join(" · "), who);
+  if (rank) add("div", "rank", `#${rank} of ${city.n_reliable} in ${city.name}`, who);
+  const score = add("div", "card-score");
+  if (!p.reliable) { add("div", "none", `Only ${p.trend + p.traditional} places here, too few to score.`, score); return; }
+  const big = add("div", "big", pct(p.index), score);
   add("small", "", " matcha", big);
-  const split = add("div", "split");
+  const split = add("div", "split", undefined, score);
   const trendBar = add("i", "", undefined, split), tradBar = add("i", "", undefined, split);
   trendBar.style.flex = String(p.trend);
   tradBar.style.flex = String(p.traditional);
-  const counts = add("div", "counts");
-  add("span", "", `${fmt(p.trend)} trend`, counts);
-  add("span", "", `${fmt(p.traditional)} traditional`, counts);
-  if (rank) add("div", "rank", `#${rank} of ${city.n_reliable} in ${city.name}`);
+  const counts = add("div", "counts", undefined, score);
+  add("span", "trend", `${fmt(p.trend)} trend`, counts);
+  add("span", "trad", `${fmt(p.traditional)} traditional`, counts);
   if (!p.name) return;
-  const twins = add("div", "twins");
-  add("span", "twins-label", "Its twins", twins);
+  const twins = add("div", "card-twins");
+  add("span", "twins-label", "Same score elsewhere", twins);
   twinsOf(mapCity, feature).forEach(twin => {
     const button = add("button", "twin", undefined, twins);
     button.type = "button";
-    button.textContent = `${shortName(twin.feature.properties.name)}, ${DATA[twin.key].name} ${pct(twin.feature.properties.index)}`;
+    const name = document.createElement("span"), value = document.createElement("b");
+    name.textContent = `${shortName(twin.feature.properties.name)}, ${DATA[twin.key].name}`;
+    value.textContent = pct(twin.feature.properties.index);
+    button.append(name, value);
     button.addEventListener("click", () => openCity(twin.key, twin.feature));
   });
 }
@@ -507,10 +571,10 @@ function drawMapKey() {
 /* ---------- Tour: one step per city drives the map ---------- */
 function cityFact(key) {
   const tests = DATA[key].tests || {};
-  if (tests.expat?.verdict === "holds") return "More expats, more matcha, and not just because both sit in the centre.";
-  if (tests.foreign?.verdict === "opposite") return "Twist: neighbourhoods with more foreign residents have less matcha.";
-  if (tests.airbnb?.verdict === "holds") return "Where tourist flats go, matcha follows, in the centre and beyond it.";
-  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats both crowd the centre. Outside it, no link.";
+  if (tests.expat?.verdict === "holds") return "More expats, more matcha. And not just in the centre.";
+  if (tests.foreign?.verdict === "opposite") return "Twist: more foreign residents, less matcha.";
+  if (tests.airbnb?.verdict === "holds") return "Matcha and tourist flats move in together.";
+  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats both crowd the centre, and that's all.";
   return "No tourist-flat or resident data here: just the map.";
 }
 /** Where on screen a step must sit to drive the map: mid-screen on desktop; on a phone,
@@ -590,7 +654,7 @@ function setupTimeline() {
   }, 0.2);
 }
 function timelineProjection(key, width, height) {
-  return d3.geoIdentity().reflectY(true).fitExtent([[10, 10], [width - 10, height - 10]], scoredFrame(key));
+  return cityProjection(key, width, height, 10);
 }
 function renderTimelineChrome() {
   const series = timeline[timelineCity], city = DATA[timelineCity];
@@ -683,10 +747,10 @@ const CLAIMS = [
   { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
 ];
 const STAMPS = {
-  holds: { word: "True", note: "Still true when central areas are only compared with central ones, outer with outer." },
-  centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare like for like and the link disappears." },
-  opposite: { word: "The opposite", note: "Like for like, more of them means less matcha." },
-  none: { word: "No link", note: "No clear difference, like for like." },
+  holds: { word: "True", note: "It holds even comparing centre with centre and outskirts with outskirts." },
+  centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare centre with centre and the link disappears." },
+  opposite: { word: "The opposite", note: "Comparing centre with centre, more of them means less matcha." },
+  none: { word: "No link", note: "No clear difference, in the centre or outside it." },
 };
 const VERDICT_ORDER = ["holds", "centre", "none", "opposite"];
 let evidence = { key: "bcn", claim: "expat" };
@@ -726,8 +790,8 @@ function drawBoard() {
 /** Rings glyph: the city split into an inner and an outer band. */
 const RINGS_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>`;
 const EVIDENCE_VIEWS = [
-  { view: "overall", title: "Across the whole city", note: "Top quarter against bottom quarter." },
-  { view: "same_distance", title: "Like for like", note: "Central against central, outer against outer. Trend shops, expats and tourist flats all crowd the centre; this view checks whether the link survives without that." },
+  { view: "overall", title: "Whole city", note: "The quarter of neighbourhoods with the most against the quarter with the fewest." },
+  { view: "same_distance", title: "Centre vs centre", note: "The same split, made separately among central, middle and outer neighbourhoods, then averaged: the fair fight." },
 ];
 function drawEvidence() {
   const claim = CLAIMS.find(c => c.id === evidence.claim);
@@ -771,100 +835,90 @@ function drawEvidence() {
   root.select(".verdict-note").attr("class", `verdict-note ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
 }
 
-/* ---------- Barcelona: residents vs tourists ---------- */
-const BCN_VIEWS = {
-  expat: { label: "Expat residents", field: "expat_share_2026", prefix: "Global North expat", axis: "Global North expats, share of residents", scale: () => d3.scaleLinear(), format: d3.format(".0%") },
-  airbnb: { label: "Tourist flats", field: "airbnb_entire_per_km2", prefix: "Entire-home Airbnbs", axis: "Entire-home Airbnbs per km²", scale: () => d3.scaleSqrt(), format: d3.format(",.0f") },
+/* ---------- Barcelona: three maps of the same barris, side by side ---------- */
+const BCN_MAPS = [
+  { id: "index", title: "Matcha Index", ink: "green", field: "index", format: pct },
+  { id: "expat", title: "Expat residents", ink: "blue", field: "expat_share_2026", format: d3.format(".0%"), test: "expat", unit: "of residents from rich countries" },
+  { id: "airbnb", title: "Tourist flats", ink: "pink", field: "airbnb_entire_per_km2", format: d3.format(",.0f"), test: "airbnb", unit: "entire-home Airbnbs per km²" },
+];
+const RESEMBLANCE = {
+  holds: "Same pattern, even centre vs centre.",
+  centre: "Alike in the centre, nothing more.",
+  opposite: "The reverse pattern.",
+  none: "No resemblance.",
 };
-let bcnView = "expat";
-const LEADER_MIN = 14; // px a label must move before it gets a leader line
+const BCN_LEVELS = DOT_RADII.length;
 function drawBcn() {
   const root = document.getElementById("bcn");
-  const expat = correlation("bcn", BCN_VIEWS.expat.prefix), airbnb = correlation("bcn", BCN_VIEWS.airbnb.prefix);
-  const residentsWin = expat.partial_rho_ctrl_distance > airbnb.partial_rho_ctrl_distance;
+  const tests = DATA.bcn.tests;
+  const residentsWin = tests.expat.verdict === "holds" && tests.airbnb.verdict !== "holds";
   const title = document.getElementById("bcn-title");
   title.textContent = "In Barcelona it’s the ";
   const em = document.createElement("em");
   em.textContent = residentsWin ? "residents" : "tourist flats";
   title.append(em, `, not the ${residentsWin ? "tourists" : "residents"}.`);
-
-  d3.select("#bcn-switch").selectAll("button").data(Object.keys(BCN_VIEWS)).join("button")
-    .attr("class", "pill").attr("type", "button").text(d => BCN_VIEWS[d].label)
-    .on("click", (_, view) => { bcnView = view; update(); });
+  document.getElementById("bcn-caption").textContent =
+    `Three maps of the same ${DATA.bcn.n_reliable} barris, each ranked from least (small dots) to most (big dots). Which one looks like the matcha map? Hover a barri to find it in all three.`;
 
   root.innerHTML = "";
-  const width = root.clientWidth, height = root.clientHeight;
-  const plot = { left: 46, right: width - 16, top: 22, bottom: height - 44 };
-  const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img");
-  const points = reliableAreas("bcn").map(f => f.properties);
-  const y = d3.scaleLinear().domain([0, d3.max(points, p => p.index)]).nice().range([plot.bottom, plot.top]);
-  svg.append("g").attr("class", "axis").attr("transform", `translate(${plot.left},0)`)
-    .call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")).tickSize(-(plot.right - plot.left)))
-    .call(g => g.select(".domain").remove())
-    .call(g => g.selectAll(".tick line").attr("stroke-dasharray", "2 4"));
-  svg.append("text").attr("class", "lab").attr("x", 0).attr("y", plot.top - 10).text("Matcha Index ↑");
-  const xAxis = svg.append("g").attr("class", "axis").attr("transform", `translate(0,${plot.bottom})`);
-  const xLabel = svg.append("text").attr("class", "lab").attr("x", plot.right).attr("y", height - 6).attr("text-anchor", "end");
-  const dots = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(points).join("circle")
-    .attr("r", 7).attr("fill-opacity", 0.8).attr("cy", p => y(p.index))
-    .on("pointermove", (event, p) => showTip(event, shortName(p.name), `${pct(p.index)} matcha · ${BCN_VIEWS.expat.format(p.expat_share_2026)} expats · ${BCN_VIEWS.airbnb.format(p.airbnb_entire_per_km2)} Airbnbs/km²`))
-    .on("pointerleave", hideTip);
-  const labelled = points.slice().sort((a, b) => b.index - a.index).slice(0, 3);
-  const leaders = svg.append("g").selectAll("line").data(labelled).join("line").attr("stroke", INK.soft).attr("stroke-width", 1);
-  const names = svg.append("g").selectAll("text").data(labelled).join("text").attr("class", "lab-name")
-    .attr("y", p => y(p.index) - 12).attr("text-anchor", "middle").text(p => shortName(p.name));
-  let first = true;
-
-  function update() {
-    const view = BCN_VIEWS[bcnView];
-    d3.selectAll("#bcn-switch .pill").attr("aria-pressed", d => String(d === bcnView));
-    const x = view.scale().domain([0, d3.max(points, p => p[view.field])]).nice().range([plot.left, plot.right]);
-    const t = svg.transition().duration(REDUCED || first ? 0 : MOTION_MS * 1.4).ease(EASE);
-    first = false;
-    xAxis.transition(t).call(d3.axisBottom(x).ticks(5).tickFormat(view.format)).call(g => g.select(".domain").attr("stroke", INK.rule));
-    xLabel.text(`${view.axis} →`);
-    dots.transition(t).attr("cx", p => x(p[view.field])).attr("fill", bcnView === "expat" ? INK.green : INK.blue);
-    // Each label tries above, left, right and below its dot (boxes from approximate text width);
-    // only when all three collide is it stacked upward, with a leader line back to the dot.
-    const boxes = [];
-    const overlaps = c => boxes.some(b => c.x0 < b.x1 + 4 && c.x1 > b.x0 - 4 && Math.abs(b.y - c.y) < 15);
-    const spots = new Map(labelled.map(p => {
-      const dx = x(p[view.field]), dy = y(p.index), w = shortName(p.name).length * 7.2;
-      const box = (lx, ly, anchor) => {
-        const x0 = anchor === "middle" ? lx - w / 2 : anchor === "end" ? lx - w : lx;
-        return { lx, ly, anchor, x0, x1: x0 + w, y: ly };
-      };
-      const candidates = [box(dx, dy - 12, "middle"), box(dx - 11, dy + 4, "end"), box(dx + 11, dy + 4, "start"), box(dx, dy + 22, "middle")]
-        .filter(c => c.x0 >= 0 && c.x1 <= plot.right);
-      let spot = candidates.find(c => !overlaps(c));
-      if (!spot) {
-        spot = box(Math.min(Math.max(dx, plot.left + w / 2), plot.right - w / 2), dy - 12, "middle");
-        while (overlaps(spot)) spot = box(spot.lx, spot.ly - 15, "middle");
-        spot.stacked = true;
-      }
-      boxes.push(spot);
-      return [p, spot];
-    }));
-    names.attr("text-anchor", p => spots.get(p).anchor)
-      .transition(t).attr("x", p => spots.get(p).lx).attr("y", p => spots.get(p).ly);
-    leaders.transition(t)
-      .attr("x1", p => x(p[view.field])).attr("y1", p => y(p.index) - 7)
-      .attr("x2", p => spots.get(p).lx).attr("y2", p => spots.get(p).ly + 3)
-      .attr("stroke-opacity", p => (spots.get(p).stacked && y(p.index) - 12 - spots.get(p).ly > LEADER_MIN ? 1 : 0));
-    const row = correlation("bcn", view.prefix), strong = row.partial_p_value < P_SIGNIFICANT;
-    const rho = document.getElementById("bcn-rho");
-    const value = document.createElement("span"), label = document.createElement("span");
-    value.className = "value";
-    label.className = "label";
-    value.textContent = signed(row.partial_rho_ctrl_distance);
-    value.style.color = strong ? INK.green : INK.blue;
-    label.textContent = strong
-      ? `Strong link, even at equal distance from Plaça Catalunya. Spearman ρ, ${row.n} barris.`
-      : `No link once distance from Plaça Catalunya is removed. Spearman ρ, ${row.n} barris.`;
-    rho.replaceChildren(value, label);
-    svg.attr("aria-label", `Barcelona barris: Matcha Index against ${view.axis}. Correlation at equal distance from the centre ${row.partial_rho_ctrl_distance.toFixed(2)}.`);
+  const collection = flatFeatures("bcn");
+  const scored = collection.features.filter(f => f.properties.reliable);
+  // Rank screens: every map uses the same eight dot sizes, so shapes can be compared by eye.
+  const levelFor = BCN_MAPS.map(map => {
+    const sorted = scored.map(f => f.properties[map.field]).sort(d3.ascending);
+    return value => Math.min(BCN_LEVELS - 1, Math.floor(d3.bisectLeft(sorted, value) / sorted.length * BCN_LEVELS));
+  });
+  const panels = BCN_MAPS.map(map => {
+    const panel = document.createElement("figure");
+    panel.className = `trio-map ${map.ink}`;
+    const caption = document.createElement("figcaption");
+    const name = document.createElement("b");
+    name.textContent = map.title;
+    caption.append(name);
+    if (map.test) {
+      const verdict = tests[map.test].verdict;
+      const badge = document.createElement("span");
+      badge.className = `resembles ${verdict}`;
+      badge.textContent = RESEMBLANCE[verdict];
+      caption.append(badge);
+    } else {
+      const badge = document.createElement("span");
+      badge.className = "resembles reference";
+      badge.textContent = "The one to match.";
+      caption.append(badge);
+    }
+    panel.append(caption);
+    root.append(panel);
+    return panel;
+  });
+  const width = panels[0].clientWidth;
+  const projection = d3.geoIdentity().reflectY(true).fitWidth(width, { type: "FeatureCollection", features: scored });
+  const path = d3.geoPath(projection);
+  const [[, y0], [, y1]] = path.bounds({ type: "FeatureCollection", features: scored });
+  const height = Math.ceil(y1 - y0) + 4;
+  const svgs = panels.map((panel, i) => {
+    const map = BCN_MAPS[i];
+    const svg = d3.select(panel).append("svg").attr("viewBox", `0 ${y0 - 2} ${width} ${height}`)
+      .attr("role", "img").attr("aria-label", `Barcelona barris by ${map.title.toLowerCase()}.`);
+    const green = svg.append("g");
+    green.selectAll("path").data(collection.features).join("path").attr("d", path)
+      .attr("fill", f => (f.properties.reliable ? `url(#screen-${map.ink === "green" ? "" : `${map.ink}-`}${levelFor[i](f.properties[map.field])})` : "url(#screen-none)"))
+      .attr("stroke", INK.blue).attr("stroke-width", 0.6).attr("stroke-opacity", f => (f.properties.reliable ? 0.55 : 0.15))
+      .on("pointerenter", (event, f) => pick(event, f))
+      .on("pointermove", (event, f) => pick(event, f))
+      .on("pointerleave", () => pick(null, null));
+    svg.append("g").attr("class", "trio-pick").attr("pointer-events", "none");
+    if (!REDUCED) register(green, 10 + i * 4, -8);
+    return svg;
+  });
+  function pick(event, feature) {
+    svgs.forEach(svg => svg.select(".trio-pick").selectAll("path").data(feature ? [feature] : []).join("path")
+      .attr("d", path).attr("fill", INK.pink).attr("fill-opacity", 0.35).attr("stroke", INK.black).attr("stroke-width", 1.6));
+    if (!feature) { hideTip(); return; }
+    const p = feature.properties;
+    if (!p.reliable) { showTip(event, p.name ? shortName(p.name) : "Unscored area", "Too few places to score."); return; }
+    showTip(event, shortName(p.name), BCN_MAPS.map(map => `${map.title}: ${map.format(p[map.field])}`).join(" · "));
   }
-  update();
 }
 // Barcelona's official barri names are long; show the name locals use.
 const SHORT_NAMES = {
@@ -890,7 +944,8 @@ const GAME_TITLES = [
   [8, "Oat-milk regular"],
   [10, "Matcha sommelier"],
 ];
-const game = { round: 0, score: 0, pair: null, answered: false, random: d3.randomLcg(Date.now() % 1e9) };
+const SITE_URL = "https://matchaindex.vercel.app";
+const game = { round: 0, score: 0, pair: null, answered: false, results: [], random: d3.randomLcg(Date.now() % 1e9) };
 function gamePool() {
   // Mexico City's grid cells are squares named after nearby colonias: not fair game.
   return allScored().filter(({ key, feature }) => DATA[key].unit !== "1.5 km cell"
@@ -905,17 +960,32 @@ function nextPair() {
   }
   return [pool[0], pool[1]];
 }
-function silhouette(container, entry, reveal) {
-  const size = 150;
-  const svg = d3.select(container).append("svg").attr("viewBox", `0 0 ${size} ${size}`).attr("aria-hidden", "true");
-  const flat = flatFeatures(entry.key).features[DATA[entry.key].geo.features.indexOf(entry.feature)];
-  const path = d3.geoPath(d3.geoIdentity().reflectY(true).fitExtent([[8, 8], [size - 8, size - 8]], flat));
-  svg.append("path").attr("d", path(flat)).attr("fill", reveal ? screenFill(entry.feature.properties) : "none")
-    .attr("stroke", INK.blue).attr("stroke-width", 1.4);
+const DUEL_MAP = { width: 240, height: 180, pad: 6 };
+const FLATS_RATIO_MIN = 2; // only mention tourist flats when one side has at least twice as many
+/** The contender's whole city, its neighbourhood in pink: where it sits is the clue.
+ * After the answer the city's matcha screen prints in. */
+function duelMap(container, entry, reveal) {
+  const { width, height, pad } = DUEL_MAP;
+  const svg = d3.select(container).append("svg").attr("viewBox", `0 0 ${width} ${height}`).attr("aria-hidden", "true");
+  const collection = flatFeatures(entry.key);
+  const path = d3.geoPath(cityProjection(entry.key, width, height, pad));
+  const target = collection.features[DATA[entry.key].geo.features.indexOf(entry.feature)];
+  const city = svg.append("g");
+  city.selectAll("path").data(collection.features).join("path").attr("d", path)
+    .attr("fill", f => (reveal ? screenFill(f.properties) : "none"))
+    .attr("stroke", INK.blue).attr("stroke-width", 0.5).attr("stroke-opacity", 0.45);
+  if (reveal) register(city, 10, -6);
+  svg.append("path").attr("class", "duel-target").attr("d", path(target))
+    .attr("fill", INK.pink).attr("fill-opacity", reveal ? 0.35 : 0.85).attr("stroke", INK.black).attr("stroke-width", 1.8);
+  // Small areas vanish at this size: a ring marks the spot.
+  const [cx, cy] = path.centroid(target);
+  svg.append("circle").attr("class", `duel-ring${reveal ? "" : " pulse"}`).attr("cx", cx).attr("cy", cy).attr("r", 13)
+    .attr("fill", "none").attr("stroke", INK.pink).attr("stroke-width", 3);
 }
 function startGame() {
   game.round = 0;
   game.score = 0;
+  game.results = [];
   playRound();
 }
 function playRound() {
@@ -924,29 +994,45 @@ function playRound() {
   game.answered = false;
   renderDuel();
 }
+const winnerOf = pair => (pair[0].feature.properties.index > pair[1].feature.properties.index ? 0 : 1);
+const areaLabel = entry => shortName(entry.feature.properties.name);
+function cityRank(entry) {
+  return ranked(entry.key).indexOf(entry.feature) + 1;
+}
 function renderDuel(choice = null) {
   const duel = document.getElementById("duel");
   duel.innerHTML = "";
-  const [a, b] = game.pair;
-  const winner = a.feature.properties.index > b.feature.properties.index ? 0 : 1;
+  const winner = winnerOf(game.pair);
   game.pair.forEach((entry, i) => {
+    const p = entry.feature.properties;
     const button = document.createElement("button");
     button.type = "button";
     button.className = `contender${game.answered ? (i === winner ? " won" : " lost") : ""}${choice === i ? " chosen" : ""}`;
     button.disabled = game.answered;
+    button.setAttribute("aria-label", `${areaLabel(entry)}, ${DATA[entry.key].name}`);
+    const key = document.createElement("kbd");
+    key.textContent = i === 0 ? "←" : "→";
     const shape = document.createElement("div");
     shape.className = "shape";
-    silhouette(shape, entry, game.answered);
+    duelMap(shape, entry, game.answered);
     const name = document.createElement("b");
-    name.textContent = shortName(entry.feature.properties.name);
+    name.textContent = areaLabel(entry);
     const city = document.createElement("span");
     city.textContent = DATA[entry.key].name;
-    button.append(shape, name, city);
+    button.append(key, shape, name, city);
     if (game.answered) {
       const value = document.createElement("strong");
       value.className = "reveal";
-      countUp(value, entry.feature.properties.index, pct, MOTION_MS * 1.6);
-      button.append(value);
+      countUp(value, p.index, pct, MOTION_MS * 1.6);
+      const split = document.createElement("div");
+      split.className = "split";
+      const trendBar = document.createElement("i"), tradBar = document.createElement("i");
+      trendBar.style.flex = String(p.trend);
+      tradBar.style.flex = String(p.traditional);
+      split.append(trendBar, tradBar);
+      const counts = document.createElement("small");
+      counts.textContent = `${fmt(p.trend)} trend · ${fmt(p.traditional)} traditional · #${cityRank(entry)} of ${DATA[entry.key].n_reliable} in ${DATA[entry.key].name}`;
+      button.append(value, split, counts);
       if (i === winner) {
         const stamp = document.createElement("em");
         stamp.className = "stamp-won";
@@ -965,35 +1051,59 @@ function renderDuel(choice = null) {
   });
   renderGameChrome(choice !== null && choice === winner);
 }
+function oneIn(value) {
+  return value > 0 ? `1 in ${Math.max(1, Math.round(1 / value))}` : "none";
+}
+/** One or two sentences that say why the answer is what it is. */
+function duelInsight() {
+  const winner = winnerOf(game.pair);
+  const won = game.pair[winner], lost = game.pair[1 - winner];
+  const lines = [`${areaLabel(won)}: ${oneIn(won.feature.properties.index)} places is trend. ${areaLabel(lost)}: ${oneIn(lost.feature.properties.index)}.`];
+  const flatsWon = won.feature.properties.airbnb_entire_per_km2, flatsLost = lost.feature.properties.airbnb_entire_per_km2;
+  if (flatsWon > 0 && flatsLost > 0) {
+    if (flatsWon / flatsLost >= FLATS_RATIO_MIN) lines.push(`It also has ${Math.round(flatsWon / flatsLost)}× the tourist flats per km².`);
+    else if (flatsLost / flatsWon >= FLATS_RATIO_MIN) lines.push(`Yet ${areaLabel(lost)} has ${Math.round(flatsLost / flatsWon)}× the tourist flats per km².`);
+  }
+  return lines.join(" ");
+}
 function answer(choice) {
   if (game.answered) return;
   game.answered = true;
-  const [a, b] = game.pair;
-  const winner = a.feature.properties.index > b.feature.properties.index ? 0 : 1;
-  if (choice === winner) game.score += 1;
+  const correct = choice === winnerOf(game.pair);
+  if (correct) game.score += 1;
+  game.results.push(correct);
   renderDuel(choice);
 }
 function gameTitle(score) {
   return GAME_TITLES.find(([max]) => score <= max)[1];
 }
+function renderPips() {
+  d3.select("#game-pips").selectAll("i").data(d3.range(GAME_ROUNDS)).join("i")
+    .attr("class", i => (i < game.results.length ? (game.results[i] ? "right" : "wrong") : i === game.round - 1 ? "current" : ""));
+}
 function renderGameChrome(correct) {
   const score = document.getElementById("game-score");
   const actions = document.getElementById("game-actions");
+  const insight = document.getElementById("game-insight");
   actions.innerHTML = "";
+  renderPips();
+  insight.textContent = game.answered ? duelInsight() : "";
+  insight.className = `game-insight${game.answered ? (correct ? " right" : " wrong") : ""}`;
   score.textContent = game.answered
     ? `${correct ? "Yes!" : "Nope."} ${game.score} of ${game.round}`
-    : `Round ${game.round} of ${GAME_ROUNDS} · ${game.score} right`;
+    : `Round ${game.round} of ${GAME_ROUNDS}`;
   if (!game.answered) return;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "pill primary";
   if (game.round < GAME_ROUNDS) {
-    button.textContent = "Next pair";
+    button.textContent = "Next pair →";
     button.addEventListener("click", playRound);
     actions.append(button);
+    button.focus({ preventScroll: true });
     return;
   }
-  const result = `I scored ${game.score}/${GAME_ROUNDS} on The Matcha Index: ${gameTitle(game.score)}.`;
+  const result = `I scored ${game.score}/${GAME_ROUNDS} on The Matcha Index: ${gameTitle(game.score)}. ${SITE_URL}`;
   score.textContent = `${game.score}/${GAME_ROUNDS}: ${gameTitle(game.score)}`;
   button.textContent = "Play again";
   button.addEventListener("click", startGame);
@@ -1007,6 +1117,19 @@ function renderGameChrome(correct) {
       .catch(() => { copy.textContent = result; copy.classList.add("fallback"); });
   });
   actions.append(button, copy);
+  button.focus({ preventScroll: true });
+}
+/** ← and → pick a side while the game is on screen. */
+function setupGameKeys() {
+  const section = document.getElementById("game");
+  window.addEventListener("keydown", event => {
+    if (game.answered || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target instanceof HTMLInputElement) return;
+    const box = section.getBoundingClientRect();
+    if (box.bottom < 0 || box.top > window.innerHeight) return;
+    if (event.key === "ArrowLeft") { answer(0); event.preventDefault(); }
+    if (event.key === "ArrowRight") { answer(1); event.preventDefault(); }
+  });
 }
 
 /* ---------- Colophon ---------- */
@@ -1016,6 +1139,39 @@ function writeCaveat() {
     "These are links between neighbourhoods: they show where trend shops, residents and tourist flats meet, not which one brings the other. " +
     "Nationality detail exists for Barcelona (Global North vs the rest) and Berlin (EU vs non-EU); Madrid and Paris publish foreign vs national only; Lisbon, Bogotá and Mexico City have tourist flats only, Medellín neither. " +
     `Neighbourhoods scored: ${cities}.`;
+}
+
+/* ---------- Chapters: side index of the sections, current one highlighted ---------- */
+const CHAPTER_FOCUS = 0.4; // a section is current once its top passes 40% of the screen
+function setupChapters() {
+  const nav = document.getElementById("chapters");
+  const entries = [...document.querySelectorAll(".chapter")].map(mark => {
+    const section = mark.closest("section, footer");
+    const link = document.createElement("a");
+    link.href = `#${section.id}`;
+    const label = document.createElement("span"), number = document.createElement("i");
+    label.textContent = mark.dataset.label;
+    number.textContent = mark.querySelector("span").textContent;
+    link.append(label, number);
+    nav.append(link);
+    return { section, link };
+  });
+  const hero = document.querySelector(".hero");
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const focus = window.innerHeight * CHAPTER_FOCUS;
+    nav.classList.toggle("visible", hero.getBoundingClientRect().bottom < focus);
+    let current = -1;
+    entries.forEach(({ section }, i) => { if (section.getBoundingClientRect().top <= focus) current = i; });
+    entries.forEach(({ link }, i) => {
+      link.classList.toggle("current", i === current);
+      link.classList.toggle("read", i < current);
+      if (i === current) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current");
+    });
+  };
+  window.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
 }
 
 /* ---------- Tooltip ---------- */
@@ -1037,6 +1193,7 @@ function hideTip() { tip.style.opacity = 0; }
 /* ---------- Boot ---------- */
 function drawCharts() {
   drawSorter();
+  drawFormula();
   drawMap();
   drawBcn();
   if (timeline) renderTimelineChrome();
@@ -1056,7 +1213,9 @@ setupTimeline();
 drawBoard();
 drawBcn();
 startGame();
+setupGameKeys();
 writeCaveat();
+setupChapters();
 let resizeTimer = null;
 let lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {
