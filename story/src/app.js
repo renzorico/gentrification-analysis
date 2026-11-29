@@ -201,19 +201,121 @@ function setupSearch() {
   input.addEventListener("blur", close);
 }
 
-/* ---------- City map ---------- */
+
+/* ---------- Shared bits ---------- */
+const TOUR_STEP_MARGIN = "-45% 0px -45% 0px"; // a step drives the map while it crosses the middle
+const VIEW_THRESHOLD = 0.3;
+/** Run `start` once, the first time `element` is at least 30% on screen. */
+function onView(element, start, threshold = VIEW_THRESHOLD) {
+  const watcher = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    watcher.disconnect();
+    start();
+  }, { threshold });
+  watcher.observe(element);
+}
+const allScored = () => CITY_KEYS.flatMap(key => reliableAreas(key).map(feature => ({ key, feature })));
+const totalPlaces = () => d3.sum(CITY_KEYS, key => DATA[key].n_trend + DATA[key].n_traditional);
+const totalTrend = () => d3.sum(CITY_KEYS, key => DATA[key].n_trend);
+const placeName = (key, feature) => `${shortName(feature.properties.name)}, ${DATA[key].name}`;
+function countUp(element, to, format = fmt, duration = MOTION_MS * 2) {
+  if (REDUCED) { element.textContent = format(to); return; }
+  d3.select(element).transition().duration(duration).ease(d3.easeCubicOut)
+    .tween("text", () => { const i = d3.interpolateNumber(0, to); return t => { element.textContent = format(i(t)); }; });
+}
+
+/* ---------- The joke: sort every place into two piles ---------- */
+const SORTER_DOTS = 640;
+const SORTER_GAP = 9; // px between dot centres in a pile
+function drawSorter() {
+  const root = document.getElementById("sorter");
+  root.innerHTML = "";
+  const width = root.clientWidth, narrow = width < NARROW;
+  const radius = narrow ? 2.6 : 3.3, gap = narrow ? 7 : SORTER_GAP;
+  const trendDots = Math.round(SORTER_DOTS * totalTrend() / totalPlaces());
+  const columns = Math.floor((width / 2 - gap * 2) / gap);
+  const rows = Math.ceil((SORTER_DOTS - trendDots) / columns);
+  const height = rows * gap + gap * 2;
+  root.style.height = `${height}px`;
+  const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("aria-hidden", "true");
+  const random = d3.randomLcg(42);
+  const dots = d3.range(SORTER_DOTS).map(i => ({ trend: i < trendDots, x0: random() * width, y0: random() * height }));
+  // Piles grow from the bottom: green on the left half, blue on the right half.
+  let trendSlot = 0, tradSlot = 0;
+  dots.forEach(dot => {
+    const slot = dot.trend ? trendSlot++ : tradSlot++;
+    const column = slot % columns, row = Math.floor(slot / columns);
+    dot.x1 = (dot.trend ? gap : width / 2 + gap) + column * gap;
+    dot.y1 = height - gap - row * gap;
+  });
+  const marks = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(d3.shuffle(dots.slice(), random)).join("circle")
+    .attr("r", radius).attr("fill", d => (d.trend ? INK.green : INK.blue))
+    .attr("cx", d => (REDUCED ? d.x1 : d.x0)).attr("cy", d => (REDUCED ? d.y1 : d.y0));
+  const counters = () => {
+    countUp(document.getElementById("pile-trend"), totalTrend());
+    countUp(document.getElementById("pile-trad"), totalPlaces() - totalTrend());
+  };
+  if (REDUCED) { counters(); return; }
+  onView(root, () => {
+    marks.transition().delay((_, i) => i * 2).duration(MOTION_MS * 2).ease(d3.easeCubicInOut)
+      .attr("cx", d => d.x1).attr("cy", d => d.y1);
+    counters();
+  });
+}
+
+/** The index, said with squares: 10 places in the leader and in the typical neighbourhood. */
+function drawFormula() {
+  const root = document.getElementById("formula");
+  root.innerHTML = "";
+  const scored = allScored();
+  const leader = scored.reduce((a, b) => (b.feature.properties.index > a.feature.properties.index ? b : a));
+  const median = d3.median(scored, s => s.feature.properties.index);
+  const rows = [
+    { label: placeName(leader.key, leader.feature), value: leader.feature.properties.index, note: "the most matcha neighbourhood we found" },
+    { label: "The typical neighbourhood", value: median, note: `half of the ${fmt(scored.length)} areas score less` },
+  ];
+  const intro = document.createElement("p");
+  intro.className = "formula-intro";
+  intro.innerHTML = "The <b>Matcha Index</b> is the green share: out of every 10 places, how many are trend.";
+  root.append(intro);
+  rows.forEach(row => {
+    const line = document.createElement("div");
+    line.className = "waffle-row";
+    const cells = document.createElement("div");
+    cells.className = "waffle";
+    const green = Math.round(row.value * 10);
+    for (let i = 0; i < 10; i += 1) {
+      const cell = document.createElement("i");
+      cell.className = i < green ? "on" : "";
+      cell.style.transitionDelay = `${i * 60}ms`;
+      cells.append(cell);
+    }
+    const text = document.createElement("p");
+    text.innerHTML = "<b></b> <span></span><small></small>";
+    text.children[0].textContent = pct(row.value);
+    text.children[1].textContent = row.label;
+    text.children[2].textContent = row.note;
+    line.append(cells, text);
+    root.append(line);
+  });
+  if (REDUCED) root.classList.add("shown"); else onView(root, () => root.classList.add("shown"));
+}
+
+/* ---------- City map (inside the tour) ---------- */
 let mapCity = "bcn";
-let pinned = null; // the feature the visitor picked (search or click)
+let pinned = null; // the feature the visitor picked (search, click, twin, game)
+let touring = true; // scroll steps drive the map until the visitor takes over
 function openCity(key, feature = null) {
+  touring = false;
   mapCity = key;
   pinned = feature;
   drawMap();
-  document.getElementById("map-section").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
+  document.getElementById("tour-explore").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
 }
 function setupTabs() {
   d3.select("#tabs").selectAll("button").data(CITY_KEYS).join("button")
     .attr("class", "pill").attr("type", "button").attr("role", "tab").text(d => DATA[d].name)
-    .on("click", (_, key) => { mapCity = key; pinned = null; drawMap(); });
+    .on("click", (_, key) => { touring = false; mapCity = key; pinned = null; drawMap(); });
 }
 function drawMap() {
   const root = document.getElementById("map");
@@ -221,27 +323,20 @@ function drawMap() {
   const city = DATA[mapCity];
   const top = ranked(mapCity);
   d3.selectAll("#tabs .pill").attr("aria-selected", d => String(d === mapCity));
-  const leader = top[0].properties;
-  const title = document.getElementById("map-title");
-  title.textContent = `${shortName(leader.name)} is ${city.name}’s most `;
-  const em = document.createElement("em");
-  em.textContent = "matcha";
-  title.append(em, ` ${city.unit === "1.5 km cell" ? "corner" : "neighbourhood"}.`);
-
-  // The box follows the city's shape, so wide cities leave no empty band on a phone.
-  const [[x0, y0], [x1, y1]] = d3.geoPath(d3.geoIdentity().reflectY(true)).bounds(flatFeatures(mapCity));
-  const width = root.clientWidth;
-  const height = Math.round(Math.min(Math.max(width * (y1 - y0) / (x1 - x0), MAP_MIN_HEIGHT), window.innerHeight * 0.75, MAP_MAX_HEIGHT));
-  root.style.height = `${height}px`;
+  d3.selectAll("#tour-steps .step").classed("active", function () { return this.dataset.city === mapCity; });
+  const width = root.clientWidth, height = root.clientHeight;
+  if (!width || !height) return;
   const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
     .attr("aria-label", `Map of ${city.name}: denser green dots mean a higher Matcha Index. Highest: ${top.slice(0, 3).map(f => `${f.properties.name} ${pct(f.properties.index)}`).join(", ")}.`);
-  const plates = drawPlates(svg, mapCity, width, height, 6);
+  const plates = drawPlates(svg, mapCity, width, height, 8);
   register(plates.green);
+  const label = svg.append("text").attr("class", "map-city").attr("x", 8).attr("y", 34).text(city.name);
+  if (!REDUCED) label.attr("opacity", 0).transition().duration(MOTION_MS).attr("opacity", 1);
 
   const flatOf = feature => plates.collection.features[city.geo.features.indexOf(feature)];
   const originalOf = flat => city.geo.features[plates.collection.features.indexOf(flat)];
   const rankOf = new Map(top.map((f, i) => [f, i + 1]));
-  const resting = pinned || top[0];
+  const resting = () => pinned || top[0];
   const highlight = flat => {
     plates.pick.selectAll("path").data(flat ? [flat] : []).join("path")
       .attr("d", plates.path).attr("fill", INK.pink).attr("fill-opacity", 0.55).attr("stroke", INK.black).attr("stroke-width", 1.4);
@@ -249,11 +344,11 @@ function drawMap() {
   plates.shapes
     .style("cursor", "pointer")
     .on("pointerenter", (_, flat) => { highlight(flat); renderCard(originalOf(flat), rankOf.get(originalOf(flat))); })
-    .on("pointerleave", () => { highlight(pinned ? flatOf(pinned) : null); renderCard(resting, rankOf.get(resting)); })
-    .on("click", (_, flat) => { pinned = originalOf(flat); highlight(flat); renderCard(pinned, rankOf.get(pinned)); });
+    .on("pointerleave", () => { highlight(pinned ? flatOf(pinned) : null); renderCard(resting(), rankOf.get(resting())); })
+    .on("click", (_, flat) => { touring = false; pinned = originalOf(flat); highlight(flat); renderCard(pinned, rankOf.get(pinned)); });
   highlight(pinned ? flatOf(pinned) : null);
-  renderCard(resting, rankOf.get(resting));
-  const stickered = top.slice(0, root.clientWidth < NARROW ? 1 : TOP_STICKERS);
+  renderCard(resting(), rankOf.get(resting()));
+  const stickered = top.slice(0, width < NARROW ? 1 : TOP_STICKERS);
   if (pinned && pinned.properties.reliable && !stickered.includes(pinned)) stickered.unshift(pinned);
   placeStickers(root, plates, stickered.map(flatOf), pinned ? flatOf(pinned) : null);
 }
@@ -277,9 +372,7 @@ function placeStickers(root, plates, features, mine) {
       left: Math.min(Math.max(left, 0), root.clientWidth - w),
       top: Math.min(Math.max(top, 0), root.clientHeight - h),
     });
-    const candidates = [
-      fit(x - w / 2, y - h - 8), fit(x - w / 2, y + 8), fit(x + 10, y - h / 2), fit(x - w - 10, y - h / 2),
-    ];
+    const candidates = [fit(x - w / 2, y - h - 8), fit(x - w / 2, y + 8), fit(x + 10, y - h / 2), fit(x - w - 10, y - h / 2)];
     // Rotation (up to 3 degrees) grows the box by a few px; the padding covers it.
     const spot = candidates.find(c => !placed.some(r =>
       c.left - pad < r.right && c.left + w + pad > r.left && c.top - pad < r.bottom && c.top + h + pad > r.top));
@@ -292,179 +385,291 @@ function placeStickers(root, plates, features, mine) {
   });
 }
 
+/** Closest Matcha Index in each other city; the three closest overall. */
+const TWIN_COUNT = 3;
+function twinsOf(key, feature) {
+  const value = feature.properties.index;
+  return CITY_KEYS.filter(other => other !== key).map(other => {
+    const best = reliableAreas(other).reduce((a, b) =>
+      (Math.abs(b.properties.index - value) < Math.abs(a.properties.index - value) ? b : a));
+    return { key: other, feature: best, gap: Math.abs(best.properties.index - value) };
+  }).sort((a, b) => a.gap - b.gap).slice(0, TWIN_COUNT);
+}
+
 function renderCard(feature, rank) {
   const card = document.getElementById("card");
   const p = feature.properties, city = DATA[mapCity];
   card.innerHTML = "";
-  const add = (tag, className, text) => {
+  const add = (tag, className, text, parent = card) => {
     const el = document.createElement(tag);
     el.className = className;
     if (text !== undefined) el.textContent = text;
-    card.append(el);
+    parent.append(el);
     return el;
   };
   add("div", "name", p.name ? shortName(p.name) : `A ${city.unit} in ${city.name}`);
   add("div", "group", [p.group, city.name].filter(Boolean).join(" · "));
   if (!p.reliable) { add("div", "none", `Only ${p.trend + p.traditional} places here, too few to score.`); return; }
   const big = add("div", "big", pct(p.index));
-  const small = document.createElement("small");
-  small.textContent = " matcha";
-  big.append(small);
+  add("small", "", " matcha", big);
   const split = add("div", "split");
-  const trendBar = document.createElement("i"), tradBar = document.createElement("i");
+  const trendBar = add("i", "", undefined, split), tradBar = add("i", "", undefined, split);
   trendBar.style.flex = String(p.trend);
   tradBar.style.flex = String(p.traditional);
-  split.append(trendBar, tradBar);
   const counts = add("div", "counts");
-  const trend = document.createElement("span"), traditional = document.createElement("span");
-  trend.textContent = `${fmt(p.trend)} trend`;
-  traditional.textContent = `${fmt(p.traditional)} traditional`;
-  counts.append(trend, traditional);
+  add("span", "", `${fmt(p.trend)} trend`, counts);
+  add("span", "", `${fmt(p.traditional)} traditional`, counts);
   if (rank) add("div", "rank", `#${rank} of ${city.n_reliable} in ${city.name}`);
+  if (!p.name) return;
+  const twins = add("div", "twins");
+  add("span", "twins-label", "Its twins", twins);
+  twinsOf(mapCity, feature).forEach(twin => {
+    const button = add("button", "twin", undefined, twins);
+    button.type = "button";
+    button.textContent = `${shortName(twin.feature.properties.name)}, ${DATA[twin.key].name} ${pct(twin.feature.properties.index)}`;
+    button.addEventListener("click", () => openCity(twin.key, twin.feature));
+  });
 }
 
 function drawMapKey() {
   const key = d3.select("#map-key").html("");
   const ends = key.append("div").attr("class", "ends");
-  ends.append("span").text("Corner bars, bakeries, markets");
+  ends.append("span").text("Corner bars");
   const svg = ends.append("svg").attr("width", DOT_RADII.length * 22).attr("height", 22).attr("aria-hidden", "true");
   DOT_RADII.forEach((r, i) => svg.append("circle").attr("cx", 11 + i * 22).attr("cy", 11).attr("r", r * 2.2).attr("fill", INK.green));
-  ends.append("span").text("Specialty coffee, pilates, brunch");
-  key.append("span").text(`Dots grow from 0% to ${pct(BIN_EDGES.at(-1))}+ trend places. Hatched: fewer than 30 places.`);
+  ends.append("span").text("Matcha");
+  key.append("span").text("Bigger dots, more trend places. Hatched: too few places to score.");
 }
 
-/* ---------- League: which city brews most ---------- */
-const LANE_STEP = 2.1; // lane spacing in dot radii
-function dodge(values, radius) {
-  // Deterministic beeswarm: each dot takes the nearest lane to the row centre that is free.
-  const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
-  const lastX = new Map(), out = new Array(values.length);
-  for (const [x, i] of order) {
-    let lane = 0;
-    for (let step = 0; ; step += 1) {
-      lane = step === 0 ? 0 : (step % 2 ? 1 : -1) * Math.ceil(step / 2);
-      const last = lastX.get(lane);
-      if (last === undefined || x - last >= radius * LANE_STEP) break;
-    }
-    lastX.set(lane, x);
-    out[i] = lane;
+/* ---------- Tour: one step per city drives the map ---------- */
+function cityFact(key) {
+  const tests = DATA[key].tests || {};
+  if (tests.expat?.verdict === "holds") return "More expats, more matcha, even far from the centre.";
+  if (tests.foreign?.verdict === "opposite") return "Twist: more foreign residents, less matcha.";
+  if (tests.airbnb?.verdict === "holds") return "Matcha and tourist flats move in together.";
+  if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats share the centre, nothing more.";
+  return "No tourist-flat or resident data here: just the map.";
+}
+function buildTour() {
+  const steps = d3.select("#tour-steps");
+  steps.selectAll("*").remove();
+  CITY_KEYS.forEach(key => {
+    const city = DATA[key], leader = ranked(key)[0].properties;
+    const step = steps.append("article").attr("class", "step").attr("data-city", key);
+    step.append("h3").text(city.name);
+    const lead = step.append("p").attr("class", "lead");
+    lead.append("b").text(shortName(leader.name));
+    lead.append("span").text(` leads: ${pct(leader.index)} of its places are trend.`);
+    step.append("p").text(`The typical ${city.unit}: ${pct(city.median_index)}.`);
+    step.append("p").attr("class", "fact").text(cityFact(key));
+  });
+  const last = steps.append("article").attr("class", "step final").attr("id", "tour-explore");
+  last.append("h3").text("Your turn");
+  last.append("p").text("Tap any neighbourhood, switch city below, or search yours at the top.");
+  const watcher = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      const key = entry.target.dataset.city;
+      if (!entry.isIntersecting || !key || !touring || key === mapCity) return;
+      mapCity = key;
+      pinned = null;
+      drawMap();
+    });
+  }, { rootMargin: TOUR_STEP_MARGIN });
+  steps.selectAll(".step").each(function () { watcher.observe(this); });
+}
+
+/* ---------- Timeline: tourist flats arriving, year by year ---------- */
+const TIMELINE_FIRST = 2010;
+const TIMELINE_LAST = 2026;
+const YEAR_MS = 520;
+const PANDEMIC_YEAR = 2020;
+let timeline = null, timelineCity = "bcn", timelineYear = TIMELINE_LAST, timelinePlaying = null;
+function loadTimeline() {
+  if (window.TIMELINE) return Promise.resolve(window.TIMELINE);
+  return fetch("timeline.json").then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
+}
+function setupTimeline() {
+  const section = document.getElementById("timeline");
+  onView(section, () => {
+    loadTimeline().then(data => {
+      timeline = data;
+      const keys = CITY_KEYS.filter(key => timeline[key]);
+      d3.select("#timeline-cities").selectAll("button").data(keys).join("button")
+        .attr("class", "pill").attr("type", "button").text(key => DATA[key].name)
+        .on("click", (_, key) => { timelineCity = key; stopTimeline(); renderTimelineChrome(); playTimeline(); });
+      document.getElementById("timeline-play").addEventListener("click", () => (timelinePlaying ? stopTimeline() : playTimeline()));
+      renderTimelineChrome();
+      if (REDUCED) drawTimelineFrame(TIMELINE_LAST); else playTimeline();
+    }).catch(() => {
+      document.getElementById("timeline-caption").textContent = "The timeline could not be loaded. Reload the page to try again.";
+    });
+  }, 0.2);
+}
+function timelineProjection(key, width, height) {
+  return d3.geoIdentity().reflectY(true).fitExtent([[10, 10], [width - 10, height - 10]], flatFeatures(key));
+}
+function renderTimelineChrome() {
+  const series = timeline[timelineCity], city = DATA[timelineCity];
+  d3.selectAll("#timeline-cities .pill").attr("aria-pressed", key => String(key === timelineCity));
+  document.getElementById("timeline-caption").textContent =
+    `All ${fmt(series.total)} entire-home Airbnbs listed in ${city.name} today, by the year of their first review. Flats that closed before 2026 are not in the data, so early years look smaller.`;
+  const years = d3.range(TIMELINE_FIRST, TIMELINE_LAST + 1);
+  const max = d3.max(years, year => series.per_year[year] || 0);
+  d3.select("#timeline-years").selectAll("button").data(years).join("button")
+    .attr("type", "button").attr("class", year => `yr${year === PANDEMIC_YEAR ? " covid" : ""}`)
+    .attr("aria-label", year => `${year}: ${fmt(series.per_year[year] || 0)} new`)
+    .html(year => `<i style="height:${Math.max(2, (series.per_year[year] || 0) / max * 100)}%"></i><span>${String(year).slice(2)}</span>`)
+    .on("click", (_, year) => { stopTimeline(); drawTimelineFrame(year); });
+  drawTimelineFrame(timelineYear);
+}
+function drawTimelineFrame(yearFloat) {
+  timelineYear = yearFloat;
+  const canvas = document.getElementById("timeline-canvas");
+  const series = timeline[timelineCity];
+  const width = canvas.clientWidth, height = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(width * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
+  const context = canvas.getContext("2d");
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  const projection = timelineProjection(timelineCity, width, height);
+  const path = d3.geoPath(projection, context);
+  // Base plate: the matcha map as a pale green wash, outlines in blue.
+  flatFeatures(timelineCity).features.forEach(feature => {
+    context.beginPath();
+    path(feature);
+    context.fillStyle = feature.properties.reliable ? `rgba(0,169,92,${Math.min(0.55, feature.properties.index * 1.3)})` : "rgba(0,120,191,0.05)";
+    context.fill();
+    context.strokeStyle = "rgba(0,120,191,0.35)";
+    context.lineWidth = 0.6;
+    context.stroke();
+  });
+  const stretch = Math.cos(d3.mean(DATA[timelineCity].geo.features, f => d3.geoCentroid(f)[1]) * Math.PI / 180);
+  const whole = Math.floor(yearFloat), fraction = yearFloat - whole;
+  const dotRadius = Math.max(1.1, Math.min(2.4, 900 / Math.sqrt(series.points.length) / 18));
+  context.globalCompositeOperation = "multiply";
+  for (const [lon, lat, year] of series.points) {
+    if (year > whole + 1) break; // points are sorted by year
+    const fresh = year === whole + 1;
+    if (fresh && fraction <= 0) break;
+    const [x, y] = projection([lon * stretch, lat]);
+    context.beginPath();
+    context.arc(x, y, fresh ? dotRadius * (1 + 2 * (1 - fraction)) : dotRadius, 0, Math.PI * 2);
+    context.fillStyle = fresh ? `rgba(255,72,176,${0.25 + 0.6 * fraction})` : "rgba(255,72,176,0.78)";
+    context.fill();
   }
-  return out;
+  context.globalCompositeOperation = "source-over";
+  const shownYear = Math.min(TIMELINE_LAST, fraction > 0.5 ? whole + 1 : whole);
+  const cumulative = d3.sum(Object.entries(series.per_year), ([year, n]) => (+year <= shownYear ? n : 0));
+  document.getElementById("timeline-year").textContent = shownYear;
+  document.getElementById("timeline-count").textContent = `${fmt(cumulative)} flats${shownYear === PANDEMIC_YEAR ? " · the pandemic pause" : ""}`;
+  d3.selectAll("#timeline-years .yr").classed("active", year => year <= shownYear).classed("now", year => year === shownYear);
 }
-function drawLeague() {
-  const root = document.getElementById("league");
-  root.innerHTML = "";
-  const order = CITY_KEYS.slice().sort((a, b) => DATA[b].median_index - DATA[a].median_index);
-  const [first, second] = order;
-  const tie = Math.abs(DATA[first].median_index - DATA[second].median_index) < 0.005;
-  document.getElementById("league-title").textContent =
-    `${tie ? `${DATA[first].name} and ${DATA[second].name} brew` : `${DATA[first].name} brews`} strongest: their typical neighbourhood is ${pct(DATA[first].median_index)} matcha.`;
-
-  const width = root.clientWidth, narrow = width < NARROW;
-  const radius = narrow ? 3 : 4.2, minRowH = narrow ? 50 : 64, labelW = narrow ? 92 : 140;
-  const x = d3.scaleLinear().domain([0, 0.5]).range([labelW, width - (narrow ? 14 : 170)]);
-  // Each city's row is as tall as its swarm needs, so dense cities never pile into a bar.
-  const rows = order.map(key => {
-    const areas = DATA[key].geo.features.filter(f => f.properties.reliable);
-    const lanes = dodge(areas.map(f => x(f.properties.index)), radius);
-    const spread = (2 * d3.max(lanes, Math.abs) + 1) * radius * LANE_STEP;
-    return { key, areas, lanes, h: Math.max(minRowH, spread + 16) };
-  });
-  let offset = 0;
-  rows.forEach(r => { r.cy = offset + r.h / 2; offset += r.h; });
-  const height = offset + AXIS_ROOM;
-  const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
-    .attr("aria-label", `Matcha Index of every neighbourhood by city, ordered by the typical value: ${order.map(k => `${DATA[k].name} ${pct(DATA[k].median_index)}`).join(", ")}.`);
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - AXIS_ROOM + 16})`)
-    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format(".0%")).tickSize(-(height - AXIS_ROOM + 10)))
-    .call(g => g.select(".domain").remove())
-    .call(g => g.selectAll(".tick line").attr("stroke-dasharray", "2 4"));
-  svg.append("text").attr("class", "lab").attr("x", x.range()[1]).attr("y", height - 2).attr("text-anchor", "end").text("share of trend places →");
-  rows.forEach(({ key, areas, lanes, cy, h: rowH }, row) => {
-    const g = svg.append("g");
-    g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy).text(DATA[key].name);
-    g.append("text").attr("class", "lab").attr("x", 0).attr("y", cy + 17).text(`${areas.length} areas`);
-    const dots = g.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(areas).join("circle")
-      .attr("cx", f => x(f.properties.index)).attr("cy", (_, i) => cy + lanes[i] * radius * LANE_STEP)
-      .attr("r", radius).attr("fill", INK.green).attr("fill-opacity", 0.85).style("cursor", "pointer");
-    if (!REDUCED) dots.attr("cx", x(0)).transition().duration(MOTION_MS * 1.6).delay(row * 60).ease(EASE).attr("cx", f => x(f.properties.index));
-    dots.on("pointermove", (event, f) => showTip(event, shortName(f.properties.name) || `A ${DATA[key].unit}`, `${DATA[key].name} · ${pct(f.properties.index)} matcha`))
-      .on("pointerleave", hideTip).on("click", (_, f) => { hideTip(); openCity(key, f); });
-    const median = x(DATA[key].median_index);
-    g.append("line").attr("x1", median).attr("x2", median).attr("y1", cy - rowH * 0.4).attr("y2", cy + rowH * 0.4)
-      .attr("stroke", INK.pink).attr("stroke-width", 4).attr("stroke-linecap", "round").style("mix-blend-mode", "multiply");
-    if (!narrow) {
-      const best = ranked(key)[0].properties, label = shortName(best.name);
-      g.append("text").attr("class", "lab-name").attr("x", x(best.index) + radius + 8).attr("y", cy + 4).text(label.length > 24 ? `${label.slice(0, 23)}…` : label);
-    }
-  });
-}
-
-/* ---------- Airbnb test ---------- */
-function airbnbRows() {
-  return CITY_KEYS.map(key => {
-    const row = correlation(key, "Entire-home Airbnbs");
-    return row ? { key, raw: row.spearman_rho, controlled: row.partial_rho_ctrl_distance, p: row.partial_p_value, n: row.n } : null;
-  }).filter(Boolean).sort((a, b) => b.controlled - a.controlled);
-}
-const FADED_OPACITY = 0.35; // a link that fades after the control: blue ink at a light screen
-const NEAR_ZERO = 0.05;
-const holdsUp = r => r.p < P_SIGNIFICANT && r.controlled > 0;
-function drawAirbnb() {
-  const root = document.getElementById("airbnb");
-  root.innerHTML = "";
-  const rows = airbnbRows();
-  const kept = rows.filter(holdsUp), fades = rows.filter(r => !holdsUp(r));
-  const title = document.getElementById("airbnb-title");
-  title.textContent = "Where the Airbnbs are, the matcha is. ";
-  const em = document.createElement("em");
-  em.textContent = `In ${kept.length} of ${rows.length} cities`;
-  title.append(em, " it’s more than the city centre.");
-
-  const key = d3.select("#airbnb-key").html("");
-  const item = (swatch, text) => {
-    const span = key.append("span").attr("class", "item");
-    span.append("span").html(swatch);
-    span.append("span").text(text);
+function playTimeline() {
+  stopTimeline();
+  const start = performance.now(), from = TIMELINE_FIRST - 1;
+  document.getElementById("timeline-play").textContent = "Pause";
+  const frame = now => {
+    const year = from + (now - start) / YEAR_MS;
+    if (year >= TIMELINE_LAST) { drawTimelineFrame(TIMELINE_LAST); stopTimeline(); return; }
+    drawTimelineFrame(year);
+    timelinePlaying = requestAnimationFrame(frame);
   };
-  item(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="${INK.blue}" stroke-width="2.5"/></svg>`, "All neighbourhoods");
-  item(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="${INK.green}"/></svg>`, "At equal distance from the centre");
-  item(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="${INK.blue}" fill-opacity="${FADED_OPACITY}"/></svg>`, `The link fades: ${listJoin(fades.map(r => DATA[r.key].name))}`);
+  timelinePlaying = requestAnimationFrame(frame);
+}
+function stopTimeline() {
+  if (timelinePlaying) cancelAnimationFrame(timelinePlaying);
+  timelinePlaying = null;
+  document.getElementById("timeline-play").textContent = "Play";
+}
 
-  const width = root.clientWidth, narrow = width < NARROW;
-  const rowH = narrow ? 50 : 58, labelW = narrow ? 96 : 150;
-  const height = rows.length * rowH + AXIS_ROOM;
-  const x = d3.scaleLinear().domain([-0.2, 0.8]).range([labelW, width - (narrow ? 16 : 60)]);
-  const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
-    .attr("aria-label", `Correlation between entire-home Airbnbs and the Matcha Index, before and after controlling for distance to the centre: ${rows.map(r => `${DATA[r.key].name} ${r.raw.toFixed(2)} to ${r.controlled.toFixed(2)}`).join("; ")}.`);
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - AXIS_ROOM + 16})`)
-    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("+.1f")).tickSize(-(height - AXIS_ROOM + 10)))
-    .call(g => g.select(".domain").remove())
-    .call(g => g.selectAll(".tick line").attr("stroke-dasharray", "2 4"));
-  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", height - AXIS_ROOM + 16).attr("stroke", INK.black).attr("stroke-width", 1.5);
-  svg.append("text").attr("class", "lab").attr("x", x(0) + 6).attr("y", height - AXIS_ROOM + 10).text("no link");
-  svg.append("text").attr("class", "lab").attr("x", x.range()[1]).attr("y", height - 2).attr("text-anchor", "end").text("link strength, −1 to +1 →");
-  rows.forEach((r, i) => {
-    const cy = i * rowH + rowH / 2, good = holdsUp(r);
-    const g = svg.append("g")
-      .on("pointermove", event => showTip(event, DATA[r.key].name, `ρ ${signed(r.raw)} across the city, ${signed(r.controlled)} at equal distance from the centre (p ${r.p < 0.001 ? "< 0.001" : `= ${r.p.toFixed(3)}`}, n = ${r.n})`))
-      .on("pointerleave", hideTip);
-    g.append("rect").attr("x", 0).attr("y", cy - rowH / 2).attr("width", width).attr("height", rowH).attr("fill", "transparent");
-    g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy).text(DATA[r.key].name);
-    g.append("text").attr("class", "lab").attr("x", 0).attr("y", cy + 17).text(`${r.n} areas`);
-    const bar = g.append("line").attr("y1", cy).attr("y2", cy).attr("x1", x(r.raw)).attr("x2", x(r.controlled))
-      .attr("stroke", good ? INK.green : INK.blue).attr("stroke-width", 6).attr("stroke-linecap", "round").attr("stroke-opacity", 0.3);
-    g.append("circle").attr("cx", x(r.raw)).attr("cy", cy).attr("r", 8).attr("fill", INK.stock).attr("stroke", INK.blue).attr("stroke-width", 2.5);
-    const dot = g.append("circle").attr("cx", x(r.controlled)).attr("cy", cy).attr("r", 9).attr("fill", good ? INK.green : INK.blue).attr("fill-opacity", good ? 1 : FADED_OPACITY).style("mix-blend-mode", "multiply");
-    // Near zero the label would sit on the zero rule: move it to the left of the rule.
-    const nearZero = Math.abs(r.controlled) < NEAR_ZERO;
-    g.append("text").attr("class", "lab-name").attr("y", cy - 15)
-      .attr("x", nearZero ? x(0) - 6 : x(r.controlled)).attr("text-anchor", nearZero ? "end" : "middle").text(signed(r.controlled));
-    if (!REDUCED) {
-      bar.attr("x2", x(r.raw)).transition().delay(200 + i * 80).duration(MOTION_MS * 1.4).ease(EASE).attr("x2", x(r.controlled));
-      dot.attr("cx", x(r.raw)).transition().delay(200 + i * 80).duration(MOTION_MS * 1.4).ease(EASE).attr("cx", x(r.controlled));
-    }
+/* ---------- Verdict board ---------- */
+const CLAIMS = [
+  { id: "airbnb", claim: "Matcha follows the tourist flats", question: "does matcha follow the tourist flats?", most: "the most tourist flats", least: "the fewest" },
+  { id: "expat", claim: "Matcha follows wealthy expats", question: "does matcha follow wealthy expats?", most: "the most expats", least: "the fewest" },
+  { id: "foreign", claim: "Matcha follows foreigners in general", question: "does matcha follow foreigners in general?", most: "the most foreign residents", least: "the fewest" },
+  { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
+];
+const STAMPS = {
+  holds: { word: "True", note: "Holds even comparing neighbourhoods the same distance from the centre." },
+  centre: { word: "Only the centre", note: "True across the city, but it disappears at equal distance from the centre: both just love the centre." },
+  opposite: { word: "The opposite", note: "At equal distance from the centre, more of them means less matcha." },
+  none: { word: "No link", note: "No clear difference either way." },
+};
+const VERDICT_ORDER = ["holds", "centre", "none", "opposite"];
+let evidence = { key: "bcn", claim: "expat", view: "same_distance" };
+function claimSummary(claim, results) {
+  const by = verdict => results.filter(r => r.test.verdict === verdict).map(r => DATA[r.key].name);
+  const holds = by("holds"), opposite = by("opposite");
+  if (holds.length && !opposite.length) return `True in ${holds.length} of ${results.length} cities.`;
+  if (holds.length) return `True in ${listJoin(holds)}. The opposite in ${listJoin(opposite)}.`;
+  if (opposite.length) return `The opposite in ${listJoin(opposite)}.`;
+  return "No city shows it once the centre is taken out.";
+}
+function drawBoard() {
+  const board = d3.select("#board");
+  board.selectAll("*").remove();
+  CLAIMS.forEach(claim => {
+    const results = CITY_KEYS.filter(key => DATA[key].tests?.[claim.id])
+      .map(key => ({ key, test: DATA[key].tests[claim.id] }))
+      .sort((a, b) => VERDICT_ORDER.indexOf(a.test.verdict) - VERDICT_ORDER.indexOf(b.test.verdict));
+    const row = board.append("div").attr("class", "claim").attr("role", "row");
+    const head = row.append("div").attr("class", "claim-head");
+    head.append("h3").text(claim.claim);
+    head.append("p").text(claimSummary(claim, results));
+    const stamps = row.append("div").attr("class", "stamps");
+    results.forEach((result, i) => {
+      stamps.append("button").attr("type", "button").attr("role", "gridcell")
+        .attr("class", `stamp ${result.test.verdict}`).attr("data-key", result.key).attr("data-claim", claim.id)
+        .style("--tilt", `${[-4, 3, -2, 5, -3, 2, -5][i % 7]}deg`)
+        .style("--delay", `${i * 90}ms`)
+        .html(`<span>${DATA[result.key].name}</span><b>${STAMPS[result.test.verdict].word}</b>`)
+        .on("click", () => { evidence = { ...evidence, key: result.key, claim: claim.id }; drawEvidence(); });
+    });
   });
+  const root = document.getElementById("board");
+  if (REDUCED) root.classList.add("stamped"); else onView(root, () => root.classList.add("stamped"));
+  drawEvidence();
+}
+function drawEvidence() {
+  const claim = CLAIMS.find(c => c.id === evidence.claim);
+  const test = DATA[evidence.key].tests[evidence.claim];
+  d3.selectAll("#board .stamp").classed("selected", function () {
+    return this.dataset.key === evidence.key && this.dataset.claim === evidence.claim;
+  });
+  const root = d3.select("#evidence");
+  const values = test[evidence.view];
+  if (root.select(".bars").empty()) {
+    root.html("");
+    root.append("h3");
+    root.append("p").attr("class", "definition");
+    const views = root.append("div").attr("class", "switch");
+    [["overall", "Whole city"], ["same_distance", "Same distance from the centre"]].forEach(([view, label]) => {
+      views.append("button").attr("type", "button").attr("class", "pill").attr("data-view", view).text(label)
+        .on("click", () => { evidence.view = view; drawEvidence(); });
+    });
+    const bars = root.append("div").attr("class", "bars");
+    ["high", "low"].forEach(side => {
+      const bar = bars.append("div").attr("class", `bar ${side}`);
+      bar.append("span").attr("class", "bar-label");
+      bar.append("div").attr("class", "track").append("i");
+      bar.append("b").attr("class", "bar-value");
+    });
+    root.append("p").attr("class", "verdict-note");
+  }
+  root.select("h3").text(`${DATA[evidence.key].name}: ${claim.question}`);
+  root.select(".definition").text(test.definition ? `Here that means ${test.definition}.` : `${test.n} neighbourhoods compared.`);
+  root.selectAll(".switch .pill").attr("aria-pressed", function () { return String(this.dataset.view === evidence.view); });
+  const scale = Math.max(values.high, values.low, 0.3);
+  [["high", `Neighbourhoods with ${claim.most}`], ["low", `with ${claim.least}`]].forEach(([side, label]) => {
+    const bar = root.select(`.bar.${side}`);
+    bar.select(".bar-label").text(label);
+    bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
+    bar.select(".bar-value").text(`${pct(values[side])} matcha`);
+  });
+  root.select(".verdict-note").attr("class", `verdict-note ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
 }
 
 /* ---------- Barcelona: residents vs tourists ---------- */
@@ -576,54 +781,141 @@ const SHORT_NAMES = {
 };
 const shortName = name => SHORT_NAMES[name] || name;
 
-/* ---------- Who: not every newcomer ---------- */
-const WHO_ROWS = [
-  ["Global North expat", "Global North expats"],
-  ["Rest-of-EU", "Other EU nationals"],
-  ["Disposable income", "Household income"],
-  ["Any foreign", "All foreign residents"],
-  ["Rest-of-world", "Rest of the world"],
+/* ---------- Game: which is more matcha? ---------- */
+const GAME_ROUNDS = 10;
+const GAME_MIN_PLACES = 60; // well-known, well-measured neighbourhoods only
+const GAME_MIN_GAP = 0.04; // no coin flips
+const GAME_TITLES = [
+  [3, "Corner-bar loyalist"],
+  [6, "Flat-white curious"],
+  [8, "Oat-milk regular"],
+  [10, "Matcha sommelier"],
 ];
-function drawWho() {
-  const root = document.getElementById("who");
-  root.innerHTML = "";
-  const rows = WHO_ROWS.map(([prefix, label]) => ({ label, row: correlation("bcn", prefix) })).filter(r => r.row);
-  const title = document.getElementById("who-title");
-  title.textContent = "Not every newcomer: Global North expats ";
-  const north = document.createElement("em"), rest = document.createElement("span");
-  north.textContent = signed(rows[0].row.partial_rho_ctrl_distance);
-  rest.className = "blue";
-  rest.textContent = signed(rows.at(-1).row.partial_rho_ctrl_distance);
-  title.append(north, ", the rest of the world ", rest, ".");
-
-  const width = root.clientWidth, narrow = width < NARROW;
-  const rowH = 52, labelW = narrow ? 150 : 230;
-  const height = rows.length * rowH + 30;
-  const x = d3.scaleLinear().domain([-0.6, 0.8]).range([labelW, width - 50]);
-  const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
-    .attr("aria-label", `Barcelona: correlation of each group's share with the Matcha Index at equal distance from the centre. ${rows.map(r => `${r.label} ${r.row.partial_rho_ctrl_distance.toFixed(2)}`).join(", ")}.`);
-  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", height - 20).attr("stroke", INK.black).attr("stroke-width", 1.5);
-  rows.forEach((r, i) => {
-    const value = r.row.partial_rho_ctrl_distance, cy = i * rowH + rowH / 2;
-    svg.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy + 5).text(r.label);
-    const bar = svg.append("rect").attr("y", cy - 13).attr("height", 26).attr("rx", 13)
-      .attr("fill", value >= 0 ? INK.green : INK.blue).style("mix-blend-mode", "multiply")
-      .attr("x", x(Math.min(0, value))).attr("width", Math.abs(x(value) - x(0)));
-    if (!REDUCED) bar.attr("x", x(0)).attr("width", 0).transition().delay(i * 90).duration(MOTION_MS * 1.3).ease(EASE)
-      .attr("x", x(Math.min(0, value))).attr("width", Math.abs(x(value) - x(0)));
-    svg.append("text").attr("class", "lab-name").attr("y", cy + 5)
-      .attr("x", value >= 0 ? x(value) + 8 : x(value) - 8).attr("text-anchor", value >= 0 ? "start" : "end").text(signed(value));
+const game = { round: 0, score: 0, pair: null, answered: false, random: d3.randomLcg(Date.now() % 1e9) };
+function gamePool() {
+  // Mexico City's grid cells are squares named after nearby colonias: not fair game.
+  return allScored().filter(({ key, feature }) => DATA[key].unit !== "1.5 km cell"
+    && feature.properties.trend + feature.properties.traditional >= GAME_MIN_PLACES);
+}
+function nextPair() {
+  const pool = gamePool();
+  const pick = () => pool[Math.floor(game.random() * pool.length)];
+  for (let tries = 0; tries < 200; tries += 1) {
+    const a = pick(), b = pick();
+    if (a.key !== b.key && Math.abs(a.feature.properties.index - b.feature.properties.index) >= GAME_MIN_GAP) return [a, b];
+  }
+  return [pool[0], pool[1]];
+}
+function silhouette(container, entry, reveal) {
+  const size = 150;
+  const svg = d3.select(container).append("svg").attr("viewBox", `0 0 ${size} ${size}`).attr("aria-hidden", "true");
+  const flat = flatFeatures(entry.key).features[DATA[entry.key].geo.features.indexOf(entry.feature)];
+  const path = d3.geoPath(d3.geoIdentity().reflectY(true).fitExtent([[8, 8], [size - 8, size - 8]], flat));
+  svg.append("path").attr("d", path(flat)).attr("fill", reveal ? screenFill(entry.feature.properties) : "none")
+    .attr("stroke", INK.blue).attr("stroke-width", 1.4);
+}
+function startGame() {
+  game.round = 0;
+  game.score = 0;
+  playRound();
+}
+function playRound() {
+  game.round += 1;
+  game.pair = nextPair();
+  game.answered = false;
+  renderDuel();
+}
+function renderDuel(choice = null) {
+  const duel = document.getElementById("duel");
+  duel.innerHTML = "";
+  const [a, b] = game.pair;
+  const winner = a.feature.properties.index > b.feature.properties.index ? 0 : 1;
+  game.pair.forEach((entry, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `contender${game.answered ? (i === winner ? " won" : " lost") : ""}${choice === i ? " chosen" : ""}`;
+    button.disabled = game.answered;
+    const shape = document.createElement("div");
+    shape.className = "shape";
+    silhouette(shape, entry, game.answered);
+    const name = document.createElement("b");
+    name.textContent = shortName(entry.feature.properties.name);
+    const city = document.createElement("span");
+    city.textContent = DATA[entry.key].name;
+    button.append(shape, name, city);
+    if (game.answered) {
+      const value = document.createElement("strong");
+      value.className = "reveal";
+      countUp(value, entry.feature.properties.index, pct, MOTION_MS * 1.6);
+      button.append(value);
+      if (i === winner) {
+        const stamp = document.createElement("em");
+        stamp.className = "stamp-won";
+        stamp.textContent = "More matcha";
+        button.append(stamp);
+      }
+    }
+    button.addEventListener("click", () => answer(i));
+    duel.append(button);
+    if (i === 0) {
+      const versus = document.createElement("span");
+      versus.className = "versus";
+      versus.textContent = "or";
+      duel.append(versus);
+    }
   });
-  svg.append("text").attr("class", "lab").attr("x", x(0) + 8).attr("y", height - 4).text(narrow ? "more matcha →" : "more of them, more matcha →");
-  svg.append("text").attr("class", "lab").attr("x", x(0) - 8).attr("y", height - 4).attr("text-anchor", "end").text("← less");
+  renderGameChrome(choice !== null && choice === winner);
+}
+function answer(choice) {
+  if (game.answered) return;
+  game.answered = true;
+  const [a, b] = game.pair;
+  const winner = a.feature.properties.index > b.feature.properties.index ? 0 : 1;
+  if (choice === winner) game.score += 1;
+  renderDuel(choice);
+}
+function gameTitle(score) {
+  return GAME_TITLES.find(([max]) => score <= max)[1];
+}
+function renderGameChrome(correct) {
+  const score = document.getElementById("game-score");
+  const actions = document.getElementById("game-actions");
+  actions.innerHTML = "";
+  score.textContent = game.answered
+    ? `${correct ? "Yes!" : "Nope."} ${game.score} of ${game.round}`
+    : `Round ${game.round} of ${GAME_ROUNDS} · ${game.score} right`;
+  if (!game.answered) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "pill primary";
+  if (game.round < GAME_ROUNDS) {
+    button.textContent = "Next pair";
+    button.addEventListener("click", playRound);
+    actions.append(button);
+    return;
+  }
+  const result = `I scored ${game.score}/${GAME_ROUNDS} on The Matcha Index: ${gameTitle(game.score)}.`;
+  score.textContent = `${game.score}/${GAME_ROUNDS}: ${gameTitle(game.score)}`;
+  button.textContent = "Play again";
+  button.addEventListener("click", startGame);
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "pill";
+  copy.textContent = "Copy my score";
+  copy.addEventListener("click", () => {
+    navigator.clipboard.writeText(result)
+      .then(() => { copy.textContent = "Copied"; })
+      .catch(() => { copy.textContent = result; copy.classList.add("fallback"); });
+  });
+  actions.append(button, copy);
 }
 
 /* ---------- Colophon ---------- */
 function writeCaveat() {
   const cities = CITY_KEYS.map(k => `${DATA[k].name} ${DATA[k].n_reliable}`).join(", ");
   document.getElementById("caveat").textContent =
-    "These are correlations between neighbourhoods: they show where trend shops and wealthy newcomers meet, not which one brings the other. " +
-    "Resident nationality data exists only for Barcelona; elsewhere entire-home Airbnbs stand in for newcomers (per 100 homes in Mexico City, none in Medellín). " +
+    "These are links between neighbourhoods: they show where trend shops, residents and tourist flats meet, not which one brings the other. " +
+    "Nationality detail exists for Barcelona (Global North vs the rest) and Berlin (EU vs non-EU); Madrid and Paris publish foreign vs national only; Lisbon, Bogotá and Mexico City have tourist flats only, Medellín neither. " +
     `Neighbourhoods scored: ${cities}.`;
 }
 
@@ -645,20 +937,27 @@ function hideTip() { tip.style.opacity = 0; }
 
 /* ---------- Boot ---------- */
 function drawCharts() {
+  drawSorter();
   drawMap();
-  drawLeague();
-  drawAirbnb();
   drawBcn();
-  drawWho();
+  if (timeline) renderTimelineChrome();
 }
 buildInks();
 buildSearchIndex();
 setupHero();
 setupSearch();
+document.getElementById("joke-count").textContent = fmt(totalPlaces());
+drawSorter();
+drawFormula();
+buildTour();
 setupTabs();
 drawMapKey();
+drawMap();
+setupTimeline();
+drawBoard();
+drawBcn();
+startGame();
 writeCaveat();
-drawCharts();
 let resizeTimer = null;
 let lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {

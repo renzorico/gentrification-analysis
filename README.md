@@ -32,6 +32,10 @@ for c in madrid lisbon paris berlin; do
   python src/build_areas.py $c && python src/analyze.py $c
 done
 python src/download_areas.py bcn   # Barcelona Inside Airbnb listings (rerun build_bcn.py after)
+
+# Foreign residents (Madrid register, Berlin MSS 2025, Paris INSEE 2023), joined in build_areas.py
+python src/download_residents.py
+for c in madrid berlin paris; do python src/build_areas.py $c && python src/analyze.py $c; done
 ```
 
 ## Method
@@ -52,7 +56,8 @@ python src/download_areas.py bcn   # Barcelona Inside Airbnb listings (rerun bui
 
 ### Madrid, Lisbon, Paris, Berlin
 - Units: Madrid 128 barrios, Lisbon 24 freguesias, Berlin 140 Bezirksregionen (all from Inside Airbnb's official `neighbourhoods.geojson`), Paris 80 quartiers administratifs (Paris open data).
-- No resident demographics in this repo yet: entire-home Airbnbs per km2 (Sept 2026) is the newcomer proxy, same as Bogotá and Barcelona's Airbnb row.
+- Foreign residents: Madrid register (Spanish vs foreign, by barrio; San Andrés and Ambroz unmatched after the 2017 split), Berlin MSS 2025 (foreign share and EU vs non-EU per Planungsraum, resident-weighted onto the map areas), Paris INSEE census 2023 (IRIS grouped into quartiers). Lisbon has tourist flats only.
+- Plain-language tests for the page (`src/story_tests.py`): top vs bottom quarter, and the same comparison inside distance-to-centre bands; verdicts use the partial correlation (p < 0.05).
 - The classifier knows local traditional names and categories (tasca, pastelaria, Kneipe, Imbiss, Späti, bar-tabac, brasserie, bistrot).
 - Centres: Puerta del Sol, Rossio, Unter den Linden / Friedrichstraße, Châtelet.
 

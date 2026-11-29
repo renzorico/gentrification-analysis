@@ -32,26 +32,54 @@
 </header>
 
 <main>
-  <section class="spread" id="map-section" aria-labelledby="map-title">
-    <h2 id="map-title"></h2>
-    <div class="tabs" id="tabs" role="tablist" aria-label="City"></div>
-    <div class="map-stage">
-      <div id="map" class="chart"></div>
-      <aside id="card" class="card" aria-live="polite"></aside>
+  <section class="joke" id="joke" aria-labelledby="joke-title">
+    <blockquote class="quote">
+      <p id="joke-title">“You know a barrio has changed when the corner bar becomes a matcha place.”</p>
+      <footer>Everyone in Barcelona, Berlin and Mexico City has made this joke. We tested it on <b id="joke-count"></b> shops, bars and studios.</footer>
+    </blockquote>
+    <div class="sorter" id="sorter" role="img" aria-label="Every place sorted into two piles: trend (green) and traditional (blue)."></div>
+    <div class="piles">
+      <p class="pile trend"><b id="pile-trend"></b> trend<span>specialty coffee, matcha, pilates, yoga, brunch, vegan, organic, coworking</span></p>
+      <p class="pile trad"><b id="pile-trad"></b> traditional<span>bars, bakeries, markets, tascas, Kneipen, bar-tabacs, taquerías, hardware stores</span></p>
     </div>
-    <div class="key" id="map-key"></div>
+    <div class="formula" id="formula"></div>
   </section>
 
-  <section class="spread" aria-labelledby="league-title">
-    <h2 id="league-title"></h2>
-    <p class="caption">One dot per neighbourhood. Pink tick: the typical one.</p>
-    <div id="league" class="chart"></div>
+  <section class="tour" id="map-section" aria-labelledby="tour-title">
+    <h2 id="tour-title">Eight cities, one question: <em>where is the matcha?</em></h2>
+    <div class="tour-body">
+      <div class="tour-graphic">
+        <div id="map" class="chart"></div>
+        <aside id="card" class="card" aria-live="polite"></aside>
+      </div>
+      <div class="tour-steps" id="tour-steps"></div>
+    </div>
+    <div class="explore">
+      <div class="tabs" id="tabs" role="tablist" aria-label="City"></div>
+      <div class="key" id="map-key"></div>
+    </div>
   </section>
 
-  <section class="spread" aria-labelledby="airbnb-title">
-    <h2 id="airbnb-title"></h2>
-    <div class="key" id="airbnb-key"></div>
-    <div id="airbnb" class="chart"></div>
+  <section class="spread timeline" id="timeline" aria-labelledby="timeline-title">
+    <h2 id="timeline-title">Then came the <em class="pink">tourist flats</em>.</h2>
+    <p class="caption" id="timeline-caption"></p>
+    <div class="timeline-stage">
+      <canvas id="timeline-canvas" role="img" aria-label="Map of entire-home Airbnbs appearing year by year"></canvas>
+      <div class="year" id="timeline-year" aria-live="polite"></div>
+      <div class="year-count" id="timeline-count"></div>
+    </div>
+    <div class="timeline-controls">
+      <button class="play" id="timeline-play" type="button" aria-label="Play">Play</button>
+      <div class="years" id="timeline-years"></div>
+    </div>
+    <div class="tabs" id="timeline-cities" role="group" aria-label="City"></div>
+  </section>
+
+  <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
+    <h2 id="verdict-title">So, is the joke <em>true</em>?</h2>
+    <p class="caption">Tap a stamp to see the numbers.</p>
+    <div class="board" id="board" role="grid"></div>
+    <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
 
   <section class="spread" aria-labelledby="bcn-title">
@@ -63,22 +91,24 @@
     </div>
   </section>
 
-  <section class="spread" aria-labelledby="who-title">
-    <h2 id="who-title"></h2>
-    <div id="who" class="chart"></div>
+  <section class="spread game" id="game" aria-labelledby="game-title">
+    <h2 id="game-title">Your turn: <em>which is more matcha?</em></h2>
+    <div class="score" id="game-score" aria-live="polite"></div>
+    <div class="duel" id="duel"></div>
+    <div class="game-actions" id="game-actions"></div>
   </section>
 
   <footer class="colophon" aria-labelledby="colophon-title">
     <h2 id="colophon-title">How we brewed it</h2>
     <ol class="steps">
-      <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026.</li>
-      <li><b>Sort.</b> Trend: specialty coffee, matcha, pilates, yoga, brunch, vegan, organic, coworking. Traditional: bars, bakeries, markets, tascas, Kneipen, bar-tabacs, taquerías, hardware stores. Chains count as neither.</li>
-      <li><b>Score.</b> Matcha Index = trend ÷ (trend + traditional), per neighbourhood with 30 or more places.</li>
-      <li><b>Compare.</b> Spearman correlation with entire-home Airbnbs and, in Barcelona, residents by nationality.</li>
-      <li><b>Control.</b> Each correlation is recomputed after removing distance to the city centre.</li>
+      <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026. Chains count as neither trend nor traditional.</li>
+      <li><b>Score.</b> Matcha Index = trend places ÷ (trend + traditional), for every neighbourhood with 30 or more places.</li>
+      <li><b>People.</b> Residents by nationality from the city registers of Barcelona, Madrid and Berlin, and the 2023 French census for Paris.</li>
+      <li><b>Tourist flats.</b> Entire-home Airbnbs per km², Inside Airbnb, September 2026 (per 100 homes in Mexico City).</li>
+      <li><b>Fair test.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares neighbourhoods at the same distance from it (Spearman partial correlation, p < 0.05).</li>
     </ol>
     <p class="caveat" id="caveat"></p>
-    <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · INEGI Censo 2020 · Paris Data · A Le Wagon data analytics class project</p>
+    <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data · A Le Wagon data analytics class project</p>
   </footer>
 </main>
 <div id="tip" role="status"></div>
@@ -88,6 +118,9 @@
 </script>
 <script>
 /*DATA*/
+</script>
+<script>
+/*TIMELINE*/
 </script>
 <script>
 "use strict";

@@ -83,6 +83,8 @@ def fill(page: str, placeholders: list[str]) -> str:
 def build_standalone() -> None:
     page = fill((SRC_DIR / "page.html").read_text(encoding="utf-8"), list(PARTS))
     page = replace_once(page, "/*FONTS*/", font_faces("inline"))
+    timeline = (STORY_DIR / "timeline.json").read_text(encoding="utf-8")
+    page = replace_once(page, "/*TIMELINE*/", f"window.TIMELINE = {timeline};")
     target = STORY_DIR / "index.html"
     target.write_text(page, encoding="utf-8")
     print(f"saved {target} ({target.stat().st_size / 1024:.0f} KB)")
@@ -100,6 +102,8 @@ def build_artifact() -> None:
         page, "<script>\n/*D3*/\n</script>", f'<script src="{D3_CDN_URL}"></script>'
     )
     page = replace_once(page, "<script>\n/*DATA*/\n</script>\n", "")
+    # The timeline is fetched from timeline.json beside the page when its section is reached.
+    page = replace_once(page, "<script>\n/*TIMELINE*/\n</script>\n", "")
     page = replace_once(page, '"use strict";\n/*APP*/\n', ARTIFACT_BOOT)
     page = fill(page, ["/*CSS*/", "/*APP*/"])
     page = replace_once(page, "/*FONTS*/", font_faces("files"))
@@ -118,7 +122,8 @@ def build_artifact() -> None:
     (ARTIFACT_DIR / "data.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
-    for name in ("index.html", "data.json"):
+    (ARTIFACT_DIR / "timeline.json").write_bytes((STORY_DIR / "timeline.json").read_bytes())
+    for name in ("index.html", "data.json", "timeline.json"):
         print(
             f"saved {ARTIFACT_DIR / name} ({(ARTIFACT_DIR / name).stat().st_size / 1024:.0f} KB)"
         )
