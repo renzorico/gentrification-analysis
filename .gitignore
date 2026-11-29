@@ -14,3 +14,7 @@ data/processed/
 # design tooling scratch
 .impeccable/mocks/
 .impeccable/review/
+
+# Vercel build output and link
+web/
+.vercel/

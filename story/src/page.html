@@ -16,6 +16,9 @@
 <svg class="defs" aria-hidden="true" focusable="false"><defs id="inks"></defs></svg>
 
 <header class="hero">
+  <a class="byline" href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">by Renzo Rico
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9 9 3M4 3h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="sr-only">(LinkedIn, opens in a new tab)</span></a>
   <h1 class="overprint" aria-label="The Matcha Index">
     <span class="plate plate-pink" aria-hidden="true">Matcha <br>Index</span>
     <span class="plate plate-green" aria-hidden="true">Matcha <br>Index</span>
@@ -33,10 +36,10 @@
 
 <main>
   <section class="joke" id="joke" aria-labelledby="joke-title">
-    <blockquote class="quote">
-      <p id="joke-title">“You know a barrio has changed when the corner bar becomes a matcha place.”</p>
-      <footer>Everyone in Barcelona, Berlin and Mexico City has made this joke. We tested it on <b id="joke-count"></b> shops, bars and studios.</footer>
-    </blockquote>
+    <div class="quote">
+      <h2 id="joke-title">The hunch: when a neighbourhood changes, the corner bar turns into a matcha bar.</h2>
+      <p class="quote-sub">We put it to the test with <b id="joke-count"></b> shops, bars and studios in eight cities.</p>
+    </div>
     <div class="sorter" id="sorter" role="img" aria-label="Every place sorted into two piles: trend (green) and traditional (blue)."></div>
     <div class="piles">
       <p class="pile trend"><b id="pile-trend"></b> trend<span>specialty coffee, matcha, pilates, yoga, brunch, vegan, organic, coworking</span></p>
@@ -77,7 +80,7 @@
 
   <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
     <h2 id="verdict-title">So, is the joke <em>true</em>?</h2>
-    <p class="caption">Tap a stamp to see the numbers.</p>
+    <p class="caption">Each stamp is one city. Tap it to see the numbers.</p>
     <div class="board" id="board" role="grid"></div>
     <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
@@ -105,10 +108,10 @@
       <li><b>Score.</b> Matcha Index = trend places ÷ (trend + traditional), for every neighbourhood with 30 or more places.</li>
       <li><b>People.</b> Residents by nationality from the city registers of Barcelona, Madrid and Berlin, and the 2023 French census for Paris.</li>
       <li><b>Tourist flats.</b> Entire-home Airbnbs per km², Inside Airbnb, September 2026 (per 100 homes in Mexico City).</li>
-      <li><b>Fair test.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares neighbourhoods at the same distance from it (Spearman partial correlation, p < 0.05).</li>
+      <li><b>Like for like.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares central with central and outer with outer (Spearman partial correlation on distance to the centre, p < 0.05).</li>
     </ol>
     <p class="caveat" id="caveat"></p>
-    <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data · A Le Wagon data analytics class project</p>
+    <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data · Made by <a href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">Renzo Rico</a></p>
   </footer>
 </main>
 <div id="tip" role="status"></div>

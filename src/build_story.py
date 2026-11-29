@@ -4,6 +4,8 @@ Default: story/index.html, one self-contained file (styles, fonts, D3, data and 
 --artifact: story/artifact/{index.html,data.json,fonts/} for the Claude artifact viewer,
 which wraps the page in its own <head>, only loads scripts from allowed CDNs and prefers
 datasets and fonts as files beside the page.
+--web: web/ for Vercel: the full page with share-card meta tags, D3 served from the site,
+data and fonts as files (story/og.png is the share card, made by src/make_share_card.py).
 
 Usage: python src/export_story.py && python src/build_story.py [--artifact]
 """
@@ -16,6 +18,13 @@ from pathlib import Path
 STORY_DIR = Path(__file__).resolve().parents[1] / "story"
 SRC_DIR = STORY_DIR / "src"
 ARTIFACT_DIR = STORY_DIR / "artifact"
+WEB_DIR = STORY_DIR.parent / "web"
+SITE_URL = "https://matcha-index-theta.vercel.app"
+SHARE_CARD = STORY_DIR / "og.png"
+WEB_CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "font-src 'self'; img-src 'self' data:; connect-src 'self'"
+)
 FONT_DIR = STORY_DIR / "fonts"
 PARTS = {
     "/*CSS*/": SRC_DIR / "zine.css",
@@ -90,6 +99,38 @@ def build_standalone() -> None:
     print(f"saved {target} ({target.stat().st_size / 1024:.0f} KB)")
 
 
+def app_with_fetched_data(page: str) -> str:
+    """Data and timeline come from files beside the page instead of inline scripts."""
+    page = replace_once(page, "<script>\n/*DATA*/\n</script>\n", "")
+    # The timeline is fetched from timeline.json beside the page when its section is reached.
+    page = replace_once(page, "<script>\n/*TIMELINE*/\n</script>\n", "")
+    page = replace_once(page, '"use strict";\n/*APP*/\n', ARTIFACT_BOOT)
+    page = fill(page, ["/*CSS*/", "/*APP*/"])
+    return replace_once(page, "/*FONTS*/", font_faces("files"))
+
+
+def write_assets(target: Path) -> None:
+    """data.json, timeline.json and fonts/ beside a page that fetches them."""
+    data_text = (STORY_DIR / "data.js").read_text(encoding="utf-8").strip()
+    if not (data_text.startswith(DATA_PREFIX) and data_text.endswith(DATA_SUFFIX)):
+        raise ValueError(
+            "story/data.js does not have the expected 'window.DATA = {...};' shape"
+        )
+    data = json.loads(data_text[len(DATA_PREFIX) : -len(DATA_SUFFIX)])
+    (target / "fonts").mkdir(parents=True, exist_ok=True)
+    for name in [*FONT_FILES, "OFL.txt"]:
+        (target / "fonts" / name).write_bytes((FONT_DIR / name).read_bytes())
+    (target / "data.json").write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    (target / "timeline.json").write_bytes((STORY_DIR / "timeline.json").read_bytes())
+
+
+def report(target: Path, names: list[str]) -> None:
+    for name in names:
+        print(f"saved {target / name} ({(target / name).stat().st_size / 1024:.0f} KB)")
+
+
 def build_artifact() -> None:
     page = (SRC_DIR / "page.html").read_text(encoding="utf-8")
     # The viewer supplies doctype, <head> and charset; keep only our <title> and <style>.
@@ -101,33 +142,53 @@ def build_artifact() -> None:
     page = replace_once(
         page, "<script>\n/*D3*/\n</script>", f'<script src="{D3_CDN_URL}"></script>'
     )
-    page = replace_once(page, "<script>\n/*DATA*/\n</script>\n", "")
-    # The timeline is fetched from timeline.json beside the page when its section is reached.
-    page = replace_once(page, "<script>\n/*TIMELINE*/\n</script>\n", "")
-    page = replace_once(page, '"use strict";\n/*APP*/\n', ARTIFACT_BOOT)
-    page = fill(page, ["/*CSS*/", "/*APP*/"])
-    page = replace_once(page, "/*FONTS*/", font_faces("files"))
-
-    data_text = (STORY_DIR / "data.js").read_text(encoding="utf-8").strip()
-    if not (data_text.startswith(DATA_PREFIX) and data_text.endswith(DATA_SUFFIX)):
-        raise ValueError(
-            "story/data.js does not have the expected 'window.DATA = {...};' shape"
-        )
-    data = json.loads(data_text[len(DATA_PREFIX) : -len(DATA_SUFFIX)])
-
-    (ARTIFACT_DIR / "fonts").mkdir(parents=True, exist_ok=True)
-    for name in [*FONT_FILES, "OFL.txt"]:
-        (ARTIFACT_DIR / "fonts" / name).write_bytes((FONT_DIR / name).read_bytes())
+    page = app_with_fetched_data(page)
+    ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     (ARTIFACT_DIR / "index.html").write_text(page, encoding="utf-8")
-    (ARTIFACT_DIR / "data.json").write_text(
-        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-    )
-    (ARTIFACT_DIR / "timeline.json").write_bytes((STORY_DIR / "timeline.json").read_bytes())
-    for name in ("index.html", "data.json", "timeline.json"):
-        print(
-            f"saved {ARTIFACT_DIR / name} ({(ARTIFACT_DIR / name).stat().st_size / 1024:.0f} KB)"
-        )
+    write_assets(ARTIFACT_DIR)
+    report(ARTIFACT_DIR, ["index.html", "data.json", "timeline.json"])
+
+
+def share_meta(page: str) -> str:
+    """Open Graph / Twitter tags so a shared link shows the card, title and description."""
+    description = page[page.index('<meta name="description" content="') :].split('"')[3]
+    tags = [
+        f'<link rel="canonical" href="{SITE_URL}/">',
+        '<meta property="og:type" content="website">',
+        '<meta property="og:title" content="The Matcha Index">',
+        f'<meta property="og:description" content="{description}">',
+        f'<meta property="og:url" content="{SITE_URL}/">',
+        f'<meta property="og:image" content="{SITE_URL}/og.png">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        '<meta name="author" content="Renzo Rico">',
+    ]
+    return replace_once(page, "<style>", "\n".join(tags) + "\n<style>")
+
+
+def build_web() -> None:
+    page = (SRC_DIR / "page.html").read_text(encoding="utf-8")
+    start = page.index('<meta http-equiv="Content-Security-Policy" content="')
+    end = page.index(">", start) + 1
+    page = page[:start] + f'<meta http-equiv="Content-Security-Policy" content="{WEB_CSP}">' + page[end:]
+    page = share_meta(page)
+    page = replace_once(page, "<script>\n/*D3*/\n</script>", '<script src="d3.min.js"></script>')
+    page = app_with_fetched_data(page)
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    (WEB_DIR / "index.html").write_text(page, encoding="utf-8")
+    write_assets(WEB_DIR)
+    for name in ("d3.min.js", "d3.LICENSE"):
+        (WEB_DIR / name).write_bytes((STORY_DIR / "vendor" / name).read_bytes())
+    if SHARE_CARD.exists():
+        (WEB_DIR / "og.png").write_bytes(SHARE_CARD.read_bytes())
+    report(WEB_DIR, ["index.html", "data.json", "timeline.json"])
 
 
 if __name__ == "__main__":
-    build_artifact() if "--artifact" in sys.argv[1:] else build_standalone()
+    if "--artifact" in sys.argv[1:]:
+        build_artifact()
+    elif "--web" in sys.argv[1:]:
+        build_web()
+    else:
+        build_standalone()

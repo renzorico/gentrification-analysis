@@ -46,18 +46,23 @@ function buildInks() {
 const screenFill = p => (p.reliable ? `url(#screen-${levelOf(p.index)})` : "url(#screen-none)");
 
 /* ---------- Geometry: plate carrée stretched by cos(latitude), no winding issues ---------- */
-const flatCache = new Map();
-function flatFeatures(key) {
-  if (flatCache.has(key)) return flatCache.get(key);
-  const features = DATA[key].geo.features;
-  const lat0 = d3.mean(features, f => d3.geoCentroid(f)[1]) * Math.PI / 180;
-  const stretch = Math.cos(lat0);
+const flatCache = new Map(), outlineCache = new Map();
+const stretchOf = key => Math.cos(d3.mean(DATA[key].geo.features, f => d3.geoCentroid(f)[1]) * Math.PI / 180);
+function flatten(features, stretch) {
   const ring = coords => coords.map(([x, y]) => [x * stretch, y]);
-  const flatten = g => (g.type === "Polygon" ? { type: "Polygon", coordinates: g.coordinates.map(ring) }
+  const shape = g => (g.type === "Polygon" ? { type: "Polygon", coordinates: g.coordinates.map(ring) }
     : g.type === "MultiPolygon" ? { type: "MultiPolygon", coordinates: g.coordinates.map(p => p.map(ring)) } : g);
-  const collection = { type: "FeatureCollection", features: features.map(f => ({ ...f, geometry: flatten(f.geometry) })) };
-  flatCache.set(key, collection);
-  return collection;
+  return { type: "FeatureCollection", features: features.map(f => ({ ...f, geometry: shape(f.geometry) })) };
+}
+function flatFeatures(key) {
+  if (!flatCache.has(key)) flatCache.set(key, flatten(DATA[key].geo.features, stretchOf(key)));
+  return flatCache.get(key);
+}
+/** Borders drawn instead of each area's outline (Mexico City: boroughs over a data grid). */
+function flatOutlines(key) {
+  if (!DATA[key].outlines) return null;
+  if (!outlineCache.has(key)) outlineCache.set(key, flatten(DATA[key].outlines.features, stretchOf(key)));
+  return outlineCache.get(key);
 }
 
 /** Draw a city as two riso plates: green halftone (the index) and a blue outline plate, slightly off register. */
@@ -70,9 +75,10 @@ function drawPlates(svg, key, width, height, pad) {
     .attr("d", path).attr("fill", f => screenFill(f.properties));
   const blue = svg.append("g").attr("class", "plate-b").attr("transform", "translate(1.6,1.1)")
     .style("mix-blend-mode", "multiply").attr("pointer-events", "none");
-  // Outlines only on scored areas: unscored ones stay a faint hatch (CDMX's empty grid cells).
-  blue.selectAll("path").data(collection.features.filter(f => f.properties.reliable)).join("path")
-    .attr("d", path).attr("fill", "none").attr("stroke", INK.blue).attr("stroke-width", 0.7).attr("stroke-opacity", 0.75);
+  // Outlines on scored areas only; a grid city (Mexico City) gets its borough borders instead.
+  const outlines = flatOutlines(key);
+  blue.selectAll("path").data(outlines ? outlines.features : collection.features.filter(f => f.properties.reliable)).join("path")
+    .attr("d", path).attr("fill", "none").attr("stroke", INK.blue).attr("stroke-width", outlines ? 1 : 0.7).attr("stroke-opacity", 0.75);
   const pick = svg.append("g").attr("pointer-events", "none").style("mix-blend-mode", "multiply");
   return { path, shapes, green, blue, pick, collection };
 }
@@ -263,16 +269,19 @@ function drawSorter() {
   });
 }
 
-/** The index, said with squares: 10 places in the leader and in the typical neighbourhood. */
+/** The index, said with squares: 10 places in the most matcha neighbourhood and in the
+ * median one, then every neighbourhood on one line so the two can be told apart. */
+const STRIP_MAX = 0.5;
 function drawFormula() {
   const root = document.getElementById("formula");
   root.innerHTML = "";
-  const scored = allScored();
+  // Every scored area counts here, named or not (Mexico City has a few unnamed cells).
+  const scored = CITY_KEYS.flatMap(key => DATA[key].geo.features.filter(f => f.properties.reliable).map(feature => ({ key, feature })));
   const leader = scored.reduce((a, b) => (b.feature.properties.index > a.feature.properties.index ? b : a));
   const median = d3.median(scored, s => s.feature.properties.index);
   const rows = [
-    { label: placeName(leader.key, leader.feature), value: leader.feature.properties.index, note: "the most matcha neighbourhood we found" },
-    { label: "The typical neighbourhood", value: median, note: `half of the ${fmt(scored.length)} areas score less` },
+    { tag: "The max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.feature.properties.index, note: "the most matcha neighbourhood of all eight cities" },
+    { tag: "The median", kind: "median", label: "The middle neighbourhood", value: median, note: `half of the ${fmt(scored.length)} neighbourhoods score less, half more` },
   ];
   const intro = document.createElement("p");
   intro.className = "formula-intro";
@@ -280,7 +289,10 @@ function drawFormula() {
   root.append(intro);
   rows.forEach(row => {
     const line = document.createElement("div");
-    line.className = "waffle-row";
+    line.className = `waffle-row ${row.kind}`;
+    const tag = document.createElement("span");
+    tag.className = "waffle-tag";
+    tag.textContent = row.tag;
     const cells = document.createElement("div");
     cells.className = "waffle";
     const green = Math.round(row.value * 10);
@@ -295,31 +307,69 @@ function drawFormula() {
     text.children[0].textContent = pct(row.value);
     text.children[1].textContent = row.label;
     text.children[2].textContent = row.note;
-    line.append(cells, text);
+    line.append(tag, cells, text);
     root.append(line);
   });
-  if (REDUCED) root.classList.add("shown"); else onView(root, () => root.classList.add("shown"));
+  // Every neighbourhood on one line: the median sits in the crowd, the max far out on its own.
+  const strip = document.createElement("div");
+  strip.className = "strip";
+  root.append(strip);
+  const width = strip.clientWidth, height = 86, plotTop = 26, plotBottom = 62;
+  const x = d3.scaleLinear().domain([0, STRIP_MAX]).range([6, width - 6]);
+  const svg = d3.select(strip).append("svg").attr("width", width).attr("height", height)
+    .attr("role", "img").attr("aria-label", `All ${scored.length} neighbourhoods by Matcha Index: median ${pct(median)}, maximum ${pct(leader.feature.properties.index)}.`);
+  const jitter = d3.randomLcg(11);
+  const dots = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(scored).join("circle")
+    .attr("r", 2.6).attr("fill", INK.green).attr("fill-opacity", 0.45)
+    .attr("cy", () => plotTop + 6 + jitter() * (plotBottom - plotTop - 12))
+    .attr("cx", s => x(s.feature.properties.index));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${plotBottom + 6})`)
+    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format(".0%")).tickSize(0)).call(g => g.select(".domain").remove());
+  svg.append("line").attr("x1", x(median)).attr("x2", x(median)).attr("y1", plotTop - 6).attr("y2", plotBottom)
+    .attr("stroke", INK.blue).attr("stroke-width", 3);
+  svg.append("text").attr("class", "lab-name").attr("x", x(median)).attr("y", plotTop - 10).attr("text-anchor", "middle").attr("fill", INK.blue).text(`median ${pct(median)}`);
+  const maxX = x(leader.feature.properties.index);
+  svg.append("circle").attr("cx", maxX).attr("cy", (plotTop + plotBottom) / 2).attr("r", 7).attr("fill", INK.pink);
+  svg.append("text").attr("class", "lab-name").attr("x", maxX).attr("y", plotTop - 10).attr("text-anchor", "middle").text(`max ${pct(leader.feature.properties.index)}`);
+  const reveal = () => {
+    root.classList.add("shown");
+    if (!REDUCED) dots.attr("cx", x(0)).transition().delay((_, i) => i).duration(MOTION_MS * 1.5).ease(EASE).attr("cx", s => x(s.feature.properties.index));
+  };
+  if (REDUCED) root.classList.add("shown"); else onView(root, reveal);
 }
 
 /* ---------- City map (inside the tour) ---------- */
+const FADE_MS = 380;
 let mapCity = "bcn";
-let pinned = null; // the feature the visitor picked (search, click, twin, game)
-let touring = true; // scroll steps drive the map until the visitor takes over
+let pinned = null, pinnedKey = null; // the area the visitor picked (search, click, twin, tab)
+let scrollDrivenAfter = 0; // ignore scroll-driven city changes during a programmatic scroll
+/** Show a city (and optionally one of its areas): scroll the tour to that city's step. */
 function openCity(key, feature = null) {
-  touring = false;
-  mapCity = key;
   pinned = feature;
-  drawMap();
-  document.getElementById("tour-explore").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+  pinnedKey = feature ? key : null;
+  const step = document.querySelector(`#tour-steps .step[data-city="${key}"]`);
+  const changed = key !== mapCity;
+  mapCity = key;
+  drawMap(changed);
+  if (!step) return;
+  scrollDrivenAfter = performance.now() + (REDUCED ? 0 : 1100);
+  const top = step.getBoundingClientRect().top + window.scrollY - tourFocusY() + step.offsetHeight / 2;
+  window.scrollTo({ top, behavior: REDUCED ? "auto" : "smooth" });
 }
 function setupTabs() {
   d3.select("#tabs").selectAll("button").data(CITY_KEYS).join("button")
     .attr("class", "pill").attr("type", "button").attr("role", "tab").text(d => DATA[d].name)
-    .on("click", (_, key) => { touring = false; mapCity = key; pinned = null; drawMap(); });
+    .on("click", (_, key) => openCity(key));
 }
-function drawMap() {
+/** Redraw the tour map. `crossfade`: the old city fades out under the new one. */
+function drawMap(crossfade = false) {
   const root = document.getElementById("map");
-  root.innerHTML = "";
+  const leaving = [...root.children];
+  if (crossfade && !REDUCED) {
+    leaving.forEach(el => { el.classList.add("leaving"); setTimeout(() => el.remove(), FADE_MS); });
+  } else {
+    leaving.forEach(el => el.remove());
+  }
   const city = DATA[mapCity];
   const top = ranked(mapCity);
   d3.selectAll("#tabs .pill").attr("aria-selected", d => String(d === mapCity));
@@ -329,14 +379,14 @@ function drawMap() {
   const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
     .attr("aria-label", `Map of ${city.name}: denser green dots mean a higher Matcha Index. Highest: ${top.slice(0, 3).map(f => `${f.properties.name} ${pct(f.properties.index)}`).join(", ")}.`);
   const plates = drawPlates(svg, mapCity, width, height, 8);
-  register(plates.green);
-  const label = svg.append("text").attr("class", "map-city").attr("x", 8).attr("y", 34).text(city.name);
-  if (!REDUCED) label.attr("opacity", 0).transition().duration(MOTION_MS).attr("opacity", 1);
+  if (crossfade) register(plates.green);
+  svg.append("text").attr("class", "map-city").attr("x", 8).attr("y", 34).text(city.name);
 
+  const pin = pinnedKey === mapCity ? pinned : null;
   const flatOf = feature => plates.collection.features[city.geo.features.indexOf(feature)];
   const originalOf = flat => city.geo.features[plates.collection.features.indexOf(flat)];
   const rankOf = new Map(top.map((f, i) => [f, i + 1]));
-  const resting = () => pinned || top[0];
+  const resting = () => (pinnedKey === mapCity && pinned) || top[0];
   const highlight = flat => {
     plates.pick.selectAll("path").data(flat ? [flat] : []).join("path")
       .attr("d", plates.path).attr("fill", INK.pink).attr("fill-opacity", 0.55).attr("stroke", INK.black).attr("stroke-width", 1.4);
@@ -344,13 +394,18 @@ function drawMap() {
   plates.shapes
     .style("cursor", "pointer")
     .on("pointerenter", (_, flat) => { highlight(flat); renderCard(originalOf(flat), rankOf.get(originalOf(flat))); })
-    .on("pointerleave", () => { highlight(pinned ? flatOf(pinned) : null); renderCard(resting(), rankOf.get(resting())); })
-    .on("click", (_, flat) => { touring = false; pinned = originalOf(flat); highlight(flat); renderCard(pinned, rankOf.get(pinned)); });
-  highlight(pinned ? flatOf(pinned) : null);
+    .on("pointerleave", () => { highlight(pinnedKey === mapCity && pinned ? flatOf(pinned) : null); renderCard(resting(), rankOf.get(resting())); })
+    .on("click", (_, flat) => {
+      pinned = originalOf(flat);
+      pinnedKey = mapCity;
+      highlight(flat);
+      renderCard(pinned, rankOf.get(pinned));
+    });
+  highlight(pin ? flatOf(pin) : null);
   renderCard(resting(), rankOf.get(resting()));
   const stickered = top.slice(0, width < NARROW ? 1 : TOP_STICKERS);
-  if (pinned && pinned.properties.reliable && !stickered.includes(pinned)) stickered.unshift(pinned);
-  placeStickers(root, plates, stickered.map(flatOf), pinned ? flatOf(pinned) : null);
+  if (pin && pin.properties.reliable && !stickered.includes(pin)) stickered.unshift(pin);
+  placeStickers(root, plates, stickered.map(flatOf), pin ? flatOf(pin) : null);
 }
 
 /** Tape stickers on the top areas: try above, below, right, left of the area; skip if all collide. */
@@ -444,11 +499,16 @@ function drawMapKey() {
 /* ---------- Tour: one step per city drives the map ---------- */
 function cityFact(key) {
   const tests = DATA[key].tests || {};
-  if (tests.expat?.verdict === "holds") return "More expats, more matcha, even far from the centre.";
+  if (tests.expat?.verdict === "holds") return "More expats, more matcha, even like for like.";
   if (tests.foreign?.verdict === "opposite") return "Twist: more foreign residents, less matcha.";
   if (tests.airbnb?.verdict === "holds") return "Matcha and tourist flats move in together.";
   if (tests.airbnb?.verdict === "centre") return "Matcha and tourist flats share the centre, nothing more.";
   return "No tourist-flat or resident data here: just the map.";
+}
+/** Where on screen a step must sit to drive the map: mid-screen on desktop; on a phone,
+ * the middle of the free area under the sticky map. */
+function tourFocusY() {
+  return window.innerHeight * (window.innerWidth < NARROW ? 0.8 : 0.5);
 }
 function buildTour() {
   const steps = d3.select("#tour-steps");
@@ -465,17 +525,30 @@ function buildTour() {
   });
   const last = steps.append("article").attr("class", "step final").attr("id", "tour-explore");
   last.append("h3").text("Your turn");
-  last.append("p").text("Tap any neighbourhood, switch city below, or search yours at the top.");
-  const watcher = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      const key = entry.target.dataset.city;
-      if (!entry.isIntersecting || !key || !touring || key === mapCity) return;
-      mapCity = key;
-      pinned = null;
-      drawMap();
-    });
-  }, { rootMargin: TOUR_STEP_MARGIN });
-  steps.selectAll(".step").each(function () { watcher.observe(this); });
+  last.append("p").text("Tap any neighbourhood, pick a city below, or search yours at the top.");
+  // The step closest to the focus line drives the map; one check per frame while scrolling.
+  const nodes = [...document.querySelectorAll("#tour-steps .step[data-city]")];
+  let queued = false;
+  const update = () => {
+    queued = false;
+    if (performance.now() < scrollDrivenAfter) return;
+    const focus = tourFocusY();
+    let best = null, bestDistance = Infinity;
+    for (const node of nodes) {
+      const box = node.getBoundingClientRect();
+      const distance = focus < box.top ? box.top - focus : focus > box.bottom ? focus - box.bottom : 0;
+      if (distance < bestDistance) { best = node; bestDistance = distance; }
+    }
+    const tour = document.getElementById("map-section").getBoundingClientRect();
+    if (!best || tour.bottom < 0 || tour.top > window.innerHeight) return;
+    const key = best.dataset.city;
+    if (key === mapCity) return;
+    mapCity = key;
+    drawMap(true);
+  };
+  window.addEventListener("scroll", () => {
+    if (!queued) { queued = true; requestAnimationFrame(update); }
+  }, { passive: true });
 }
 
 /* ---------- Timeline: tourist flats arriving, year by year ---------- */
@@ -537,16 +610,25 @@ function drawTimelineFrame(yearFloat) {
   const projection = timelineProjection(timelineCity, width, height);
   const path = d3.geoPath(projection, context);
   // Base plate: the matcha map as a pale green wash, outlines in blue.
+  const outlines = flatOutlines(timelineCity);
   flatFeatures(timelineCity).features.forEach(feature => {
     context.beginPath();
     path(feature);
     context.fillStyle = feature.properties.reliable ? `rgba(0,169,92,${Math.min(0.55, feature.properties.index * 1.3)})` : "rgba(0,120,191,0.05)";
     context.fill();
+    if (outlines) return; // grid cells: no borders, the boroughs are drawn below
     context.strokeStyle = "rgba(0,120,191,0.35)";
     context.lineWidth = 0.6;
     context.stroke();
   });
-  const stretch = Math.cos(d3.mean(DATA[timelineCity].geo.features, f => d3.geoCentroid(f)[1]) * Math.PI / 180);
+  (outlines ? outlines.features : []).forEach(feature => {
+    context.beginPath();
+    path(feature);
+    context.strokeStyle = "rgba(0,120,191,0.55)";
+    context.lineWidth = 0.9;
+    context.stroke();
+  });
+  const stretch = stretchOf(timelineCity);
   const whole = Math.floor(yearFloat), fraction = yearFloat - whole;
   const dotRadius = Math.max(1.1, Math.min(2.4, 900 / Math.sqrt(series.points.length) / 18));
   context.globalCompositeOperation = "multiply";
@@ -593,13 +675,13 @@ const CLAIMS = [
   { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
 ];
 const STAMPS = {
-  holds: { word: "True", note: "Holds even comparing neighbourhoods the same distance from the centre." },
-  centre: { word: "Only the centre", note: "True across the city, but it disappears at equal distance from the centre: both just love the centre." },
-  opposite: { word: "The opposite", note: "At equal distance from the centre, more of them means less matcha." },
-  none: { word: "No link", note: "No clear difference either way." },
+  holds: { word: "True", note: "Still true like for like: central against central, outer against outer." },
+  centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare like for like and the link disappears." },
+  opposite: { word: "The opposite", note: "Like for like, more of them means less matcha." },
+  none: { word: "No link", note: "No clear difference, like for like." },
 };
 const VERDICT_ORDER = ["holds", "centre", "none", "opposite"];
-let evidence = { key: "bcn", claim: "expat", view: "same_distance" };
+let evidence = { key: "bcn", claim: "expat" };
 function claimSummary(claim, results) {
   const by = verdict => results.filter(r => r.test.verdict === verdict).map(r => DATA[r.key].name);
   const holds = by("holds"), opposite = by("opposite");
@@ -633,6 +715,12 @@ function drawBoard() {
   if (REDUCED) root.classList.add("stamped"); else onView(root, () => root.classList.add("stamped"));
   drawEvidence();
 }
+/** Rings glyph: the city split into an inner and an outer band. */
+const RINGS_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>`;
+const EVIDENCE_VIEWS = [
+  { view: "overall", title: "Across the whole city", note: "Top quarter against bottom quarter." },
+  { view: "same_distance", title: "Like for like", note: "Central against central, outer against outer. Trend shops, expats and tourist flats all crowd the centre; this view checks whether the link survives without that." },
+];
 function drawEvidence() {
   const claim = CLAIMS.find(c => c.id === evidence.claim);
   const test = DATA[evidence.key].tests[evidence.claim];
@@ -640,34 +728,37 @@ function drawEvidence() {
     return this.dataset.key === evidence.key && this.dataset.claim === evidence.claim;
   });
   const root = d3.select("#evidence");
-  const values = test[evidence.view];
-  if (root.select(".bars").empty()) {
+  if (root.select(".views").empty()) {
     root.html("");
     root.append("h3");
     root.append("p").attr("class", "definition");
-    const views = root.append("div").attr("class", "switch");
-    [["overall", "Whole city"], ["same_distance", "Same distance from the centre"]].forEach(([view, label]) => {
-      views.append("button").attr("type", "button").attr("class", "pill").attr("data-view", view).text(label)
-        .on("click", () => { evidence.view = view; drawEvidence(); });
-    });
-    const bars = root.append("div").attr("class", "bars");
-    ["high", "low"].forEach(side => {
-      const bar = bars.append("div").attr("class", `bar ${side}`);
-      bar.append("span").attr("class", "bar-label");
-      bar.append("div").attr("class", "track").append("i");
-      bar.append("b").attr("class", "bar-value");
+    const views = root.append("div").attr("class", "views");
+    EVIDENCE_VIEWS.forEach(({ view, title, note }) => {
+      const block = views.append("div").attr("class", `view ${view}`);
+      const head = block.append("div").attr("class", "view-head");
+      if (view === "same_distance") head.append("span").attr("class", "rings").html(RINGS_SVG);
+      head.append("b").text(title);
+      block.append("p").attr("class", "view-note").text(note);
+      ["high", "low"].forEach(side => {
+        const bar = block.append("div").attr("class", `bar ${side}`);
+        bar.append("span").attr("class", "bar-label");
+        bar.append("div").attr("class", "track").append("i");
+        bar.append("b").attr("class", "bar-value");
+      });
     });
     root.append("p").attr("class", "verdict-note");
   }
   root.select("h3").text(`${DATA[evidence.key].name}: ${claim.question}`);
-  root.select(".definition").text(test.definition ? `Here that means ${test.definition}.` : `${test.n} neighbourhoods compared.`);
-  root.selectAll(".switch .pill").attr("aria-pressed", function () { return String(this.dataset.view === evidence.view); });
-  const scale = Math.max(values.high, values.low, 0.3);
-  [["high", `Neighbourhoods with ${claim.most}`], ["low", `with ${claim.least}`]].forEach(([side, label]) => {
-    const bar = root.select(`.bar.${side}`);
-    bar.select(".bar-label").text(label);
-    bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
-    bar.select(".bar-value").text(`${pct(values[side])} matcha`);
+  root.select(".definition").text(test.definition ? `Here that means ${test.definition}. ${test.n} neighbourhoods.` : `${test.n} neighbourhoods compared.`);
+  const scale = Math.max(test.overall.high, test.overall.low, test.same_distance.high, test.same_distance.low, 0.3);
+  EVIDENCE_VIEWS.forEach(({ view }) => {
+    const values = test[view];
+    [["high", `With ${claim.most}`], ["low", `With ${claim.least}`]].forEach(([side, label]) => {
+      const bar = root.select(`.view.${view} .bar.${side}`);
+      bar.select(".bar-label").text(label);
+      bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
+      bar.select(".bar-value").text(pct(values[side]));
+    });
   });
   root.select(".verdict-note").attr("class", `verdict-note ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
 }

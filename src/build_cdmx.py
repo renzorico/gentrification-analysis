@@ -27,6 +27,7 @@ CENSUS_CSV = (
     / "conjunto_de_datos_ageb_urbana_09_cpv2020.csv"
 )
 AGEB_SHP = RAW_DIR / "marcogeo" / "conjunto_de_datos" / "09a.shp"
+BOROUGH_SHP = RAW_DIR / "marcogeo" / "conjunto_de_datos" / "09mun.shp"  # 16 alcaldias
 AIRBNB_CSV = RAW_DIR / "airbnb_listings_2026-09-23.csv.gz"
 
 WGS84 = 4326
@@ -191,6 +192,10 @@ def build() -> gpd.GeoDataFrame:
     )
     # cells with zero dwellings give x/0 = inf; treat as missing
     table = table.replace([np.inf, -np.inf], np.nan)
+    # Statistics use whole cells; the drawn shape is clipped to the urban area so the map
+    # edge follows the city instead of a staircase of squares.
+    table = table.set_geometry(table.geometry.intersection(agebs.union_all()))
+    table = table[~table.geometry.is_empty]
     return table.reset_index().to_crs(WGS84)
 
 
@@ -200,6 +205,10 @@ def main() -> None:
     table.to_file(OUT_DIR / "cdmx_cells.gpkg", driver="GPKG")
     table.drop(columns="geometry").to_csv(OUT_DIR / "cdmx_cells.csv", index=False)
     print(f"saved {len(table)} cells -> {OUT_DIR / 'cdmx_cells.gpkg'}")
+    boroughs = gpd.read_file(BOROUGH_SHP)[["NOMGEO", "geometry"]].to_crs(WGS84)
+    boroughs.rename(columns={"NOMGEO": "name"}).to_file(
+        OUT_DIR / "cdmx_alcaldias.gpkg", driver="GPKG"
+    )
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ DOWNLOADS = {
     f"airbnb_listings_{INSIDE_AIRBNB_SNAPSHOT}.csv.gz": INSIDE_AIRBNB_URL,
 }
 AGEB_LAYER_PREFIX = "conjunto_de_datos/09a."
+BOROUGH_LAYER_PREFIX = "conjunto_de_datos/09mun."  # the 16 alcaldias, for map outlines
 
 
 def download(url: str, target: Path) -> None:
@@ -48,12 +49,14 @@ def download(url: str, target: Path) -> None:
 
 
 def extract() -> None:
-    """Unzip the census CSV and only the urban AGEB layer of the geo package."""
+    """Unzip the census CSV and only the urban AGEB and borough layers of the geo package."""
     with zipfile.ZipFile(RAW_DIR / "census_ageb_09.zip") as archive:
         archive.extractall(RAW_DIR)
     with zipfile.ZipFile(RAW_DIR / "marcogeo_09.zip") as archive:
         members = [
-            name for name in archive.namelist() if name.startswith(AGEB_LAYER_PREFIX)
+            name
+            for name in archive.namelist()
+            if name.startswith((AGEB_LAYER_PREFIX, BOROUGH_LAYER_PREFIX))
         ]
         archive.extractall(RAW_DIR / "marcogeo", members=members)
 

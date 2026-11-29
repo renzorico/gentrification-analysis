@@ -69,6 +69,8 @@ CITIES = {
         "group": None,
         "aliases": "aliases",
         "extra": ["airbnb_per_100_dwellings", "schooling_years", "pop_2020"],
+        # Grid cells carry the data; borough borders carry the shape of the city.
+        "outlines": "cdmx_alcaldias.gpkg",
     },
     "bogota": {
         "name": "Bogotá",
@@ -86,7 +88,7 @@ CITIES = {
 }
 # Display names: "UPZ Chapinero" -> "Chapinero", "Comuna 14 - El Poblado" -> "El Poblado".
 NAME_PREFIX = re.compile(r"^(UPZ |Comuna \d+ - )")
-DEFAULTS = {"label": "name", "group": "group", "aliases": None, "extra": [AIRBNB]}
+DEFAULTS = {"outlines": None, "label": "name", "group": "group", "aliases": None, "extra": [AIRBNB]}
 
 
 def clean_number(value: float) -> float | None:
@@ -151,7 +153,17 @@ def city_payload(key: str, spec: dict) -> dict:
         "correlations": correlations,
         "tests": city_tests(key, pd.DataFrame(table[table["reliable"]].drop(columns="geometry"))),
         "geo": {"type": "FeatureCollection", "features": features},
+        "outlines": outline_layer(spec["outlines"]),
     }
+
+
+def outline_layer(file_name: str | None) -> dict | None:
+    """Optional borders drawn instead of each area's own outline (Mexico City's grid)."""
+    if not file_name:
+        return None
+    layer = gpd.read_file(PROCESSED_DIR / file_name).to_crs(4326)
+    layer["geometry"] = layer.geometry.simplify(SIMPLIFY_TOLERANCE_DEG, preserve_topology=True)
+    return json.loads(layer[["name", "geometry"]].to_json(drop_id=True))
 
 
 def round_coordinates(text: str) -> str:
