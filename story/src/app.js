@@ -15,6 +15,9 @@ const DOT_RADII = [0.45, 0.85, 1.2, 1.5, 1.8, 2.1, 2.45, 2.85];
 const HERO_CYCLE_MS = 3600;
 const TOP_STICKERS = 3;
 const MAP_MIN_HEIGHT = 300;
+const AXIS_ROOM = 58; // px under a chart for tick labels plus the axis title
+const NARROW = 640; // px; below this charts drop secondary labels
+const STICKER_PAD = 6;
 const MAP_MAX_HEIGHT = 700;
 
 const pct = value => `${Math.round(value * 100)}%`;
@@ -250,12 +253,12 @@ function drawMap() {
     .on("click", (_, flat) => { pinned = originalOf(flat); highlight(flat); renderCard(pinned, rankOf.get(pinned)); });
   highlight(pinned ? flatOf(pinned) : null);
   renderCard(resting, rankOf.get(resting));
-  const stickered = top.slice(0, TOP_STICKERS);
+  const stickered = top.slice(0, root.clientWidth < NARROW ? 1 : TOP_STICKERS);
   if (pinned && pinned.properties.reliable && !stickered.includes(pinned)) stickered.unshift(pinned);
   placeStickers(root, plates, stickered.map(flatOf), pinned ? flatOf(pinned) : null);
 }
 
-/** Tape stickers on the top areas, nudged down until they do not overlap. */
+/** Tape stickers on the top areas: try above, below, right, left of the area; skip if all collide. */
 function placeStickers(root, plates, features, mine) {
   const layer = document.createElement("div");
   layer.className = "stickers";
@@ -269,13 +272,21 @@ function placeStickers(root, plates, features, mine) {
     tape.style.animationDelay = `${300 + i * 120}ms`;
     tape.textContent = `${shortName(feature.properties.name)} ${pct(feature.properties.index)}`;
     layer.append(tape);
-    const w = tape.offsetWidth, h = tape.offsetHeight;
-    const left = Math.min(Math.max(x - w / 2, 0), root.clientWidth - w);
-    let top = y - h - 6;
-    const collides = () => placed.some(r => left < r.right && left + w > r.left && top < r.bottom && top + h > r.top);
-    for (let tries = 0; tries < 8 && collides(); tries += 1) top += h + 4;
+    const w = tape.offsetWidth, h = tape.offsetHeight, pad = STICKER_PAD;
+    const fit = (left, top) => ({
+      left: Math.min(Math.max(left, 0), root.clientWidth - w),
+      top: Math.min(Math.max(top, 0), root.clientHeight - h),
+    });
+    const candidates = [
+      fit(x - w / 2, y - h - 8), fit(x - w / 2, y + 8), fit(x + 10, y - h / 2), fit(x - w - 10, y - h / 2),
+    ];
+    // Rotation (up to 3 degrees) grows the box by a few px; the padding covers it.
+    const spot = candidates.find(c => !placed.some(r =>
+      c.left - pad < r.right && c.left + w + pad > r.left && c.top - pad < r.bottom && c.top + h + pad > r.top));
+    if (!spot && feature !== mine) { tape.remove(); return; }
+    const { left, top } = spot || candidates[0];
     tape.style.left = `${left}px`;
-    tape.style.top = `${Math.max(top, 0)}px`;
+    tape.style.top = `${top}px`;
     tape.style.rotate = `${tilts[i % tilts.length]}deg`;
     placed.push({ left, right: left + w, top, bottom: top + h });
   });
@@ -323,17 +334,17 @@ function drawMapKey() {
 }
 
 /* ---------- League: which city brews most ---------- */
-const MAX_LANES = 3;
+const LANE_STEP = 2.1; // lane spacing in dot radii
 function dodge(values, radius) {
   // Deterministic beeswarm: each dot takes the nearest lane to the row centre that is free.
   const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
   const lastX = new Map(), out = new Array(values.length);
   for (const [x, i] of order) {
     let lane = 0;
-    for (let step = 0; step <= MAX_LANES * 2; step += 1) {
+    for (let step = 0; ; step += 1) {
       lane = step === 0 ? 0 : (step % 2 ? 1 : -1) * Math.ceil(step / 2);
       const last = lastX.get(lane);
-      if (last === undefined || x - last >= radius * 2.1) break;
+      if (last === undefined || x - last >= radius * LANE_STEP) break;
     }
     lastX.set(lane, x);
     out[i] = lane;
@@ -349,30 +360,38 @@ function drawLeague() {
   document.getElementById("league-title").textContent =
     `${tie ? `${DATA[first].name} and ${DATA[second].name} brew` : `${DATA[first].name} brews`} strongest: their typical neighbourhood is ${pct(DATA[first].median_index)} matcha.`;
 
-  const width = root.clientWidth, narrow = width < 640;
-  const radius = narrow ? 3.2 : 4.2, rowH = narrow ? 50 : 64, labelW = narrow ? 92 : 140;
-  const height = order.length * rowH + 34;
+  const width = root.clientWidth, narrow = width < NARROW;
+  const radius = narrow ? 3 : 4.2, minRowH = narrow ? 50 : 64, labelW = narrow ? 92 : 140;
   const x = d3.scaleLinear().domain([0, 0.5]).range([labelW, width - (narrow ? 14 : 170)]);
+  // Each city's row is as tall as its swarm needs, so dense cities never pile into a bar.
+  const rows = order.map(key => {
+    const areas = DATA[key].geo.features.filter(f => f.properties.reliable);
+    const lanes = dodge(areas.map(f => x(f.properties.index)), radius);
+    const spread = (2 * d3.max(lanes, Math.abs) + 1) * radius * LANE_STEP;
+    return { key, areas, lanes, h: Math.max(minRowH, spread + 16) };
+  });
+  let offset = 0;
+  rows.forEach(r => { r.cy = offset + r.h / 2; offset += r.h; });
+  const height = offset + AXIS_ROOM;
   const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
     .attr("aria-label", `Matcha Index of every neighbourhood by city, ordered by the typical value: ${order.map(k => `${DATA[k].name} ${pct(DATA[k].median_index)}`).join(", ")}.`);
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - 24})`)
-    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format(".0%")).tickSize(-(height - 30)))
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - AXIS_ROOM + 16})`)
+    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format(".0%")).tickSize(-(height - AXIS_ROOM + 10)))
     .call(g => g.select(".domain").remove())
     .call(g => g.selectAll(".tick line").attr("stroke-dasharray", "2 4"));
-  order.forEach((key, row) => {
-    const cy = row * rowH + rowH / 2;
-    const areas = reliableAreas(key);
-    const lanes = dodge(areas.map(f => x(f.properties.index)), radius);
+  svg.append("text").attr("class", "lab").attr("x", x.range()[1]).attr("y", height - 2).attr("text-anchor", "end").text("share of trend places →");
+  rows.forEach(({ key, areas, lanes, cy, h: rowH }, row) => {
     const g = svg.append("g");
-    g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy + 5).text(DATA[key].name);
+    g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy).text(DATA[key].name);
+    g.append("text").attr("class", "lab").attr("x", 0).attr("y", cy + 17).text(`${areas.length} areas`);
     const dots = g.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(areas).join("circle")
-      .attr("cx", f => x(f.properties.index)).attr("cy", (_, i) => cy + lanes[i] * radius * 1.9)
+      .attr("cx", f => x(f.properties.index)).attr("cy", (_, i) => cy + lanes[i] * radius * LANE_STEP)
       .attr("r", radius).attr("fill", INK.green).attr("fill-opacity", 0.85).style("cursor", "pointer");
     if (!REDUCED) dots.attr("cx", x(0)).transition().duration(MOTION_MS * 1.6).delay(row * 60).ease(EASE).attr("cx", f => x(f.properties.index));
-    dots.on("pointermove", (event, f) => showTip(event, shortName(f.properties.name), `${DATA[key].name} · ${pct(f.properties.index)} matcha`))
+    dots.on("pointermove", (event, f) => showTip(event, shortName(f.properties.name) || `A ${DATA[key].unit}`, `${DATA[key].name} · ${pct(f.properties.index)} matcha`))
       .on("pointerleave", hideTip).on("click", (_, f) => { hideTip(); openCity(key, f); });
     const median = x(DATA[key].median_index);
-    g.append("line").attr("x1", median).attr("x2", median).attr("y1", cy - rowH * 0.34).attr("y2", cy + rowH * 0.34)
+    g.append("line").attr("x1", median).attr("x2", median).attr("y1", cy - rowH * 0.4).attr("y2", cy + rowH * 0.4)
       .attr("stroke", INK.pink).attr("stroke-width", 4).attr("stroke-linecap", "round").style("mix-blend-mode", "multiply");
     if (!narrow) {
       const best = ranked(key)[0].properties, label = shortName(best.name);
@@ -388,6 +407,8 @@ function airbnbRows() {
     return row ? { key, raw: row.spearman_rho, controlled: row.partial_rho_ctrl_distance, p: row.partial_p_value, n: row.n } : null;
   }).filter(Boolean).sort((a, b) => b.controlled - a.controlled);
 }
+const FADED_OPACITY = 0.35; // a link that fades after the control: blue ink at a light screen
+const NEAR_ZERO = 0.05;
 const holdsUp = r => r.p < P_SIGNIFICANT && r.controlled > 0;
 function drawAirbnb() {
   const root = document.getElementById("airbnb");
@@ -401,36 +422,44 @@ function drawAirbnb() {
   title.append(em, " it’s more than the city centre.");
 
   const key = d3.select("#airbnb-key").html("");
-  key.append("span").html(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="${INK.blue}" stroke-width="2.5"/></svg>`);
-  key.append("span").text("All neighbourhoods");
-  key.append("span").html(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="${INK.green}"/></svg>`);
-  key.append("span").text("At equal distance from the centre");
-  key.append("span").text(`Grey: the link fades (${listJoin(fades.map(r => DATA[r.key].name))})`);
+  const item = (swatch, text) => {
+    const span = key.append("span").attr("class", "item");
+    span.append("span").html(swatch);
+    span.append("span").text(text);
+  };
+  item(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="${INK.blue}" stroke-width="2.5"/></svg>`, "All neighbourhoods");
+  item(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="${INK.green}"/></svg>`, "At equal distance from the centre");
+  item(`<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="${INK.blue}" fill-opacity="${FADED_OPACITY}"/></svg>`, `The link fades: ${listJoin(fades.map(r => DATA[r.key].name))}`);
 
-  const width = root.clientWidth, narrow = width < 640;
-  const rowH = narrow ? 46 : 56, labelW = narrow ? 96 : 150;
-  const height = rows.length * rowH + 40;
+  const width = root.clientWidth, narrow = width < NARROW;
+  const rowH = narrow ? 50 : 58, labelW = narrow ? 96 : 150;
+  const height = rows.length * rowH + AXIS_ROOM;
   const x = d3.scaleLinear().domain([-0.2, 0.8]).range([labelW, width - (narrow ? 16 : 60)]);
   const svg = d3.select(root).append("svg").attr("width", width).attr("height", height).attr("role", "img")
     .attr("aria-label", `Correlation between entire-home Airbnbs and the Matcha Index, before and after controlling for distance to the centre: ${rows.map(r => `${DATA[r.key].name} ${r.raw.toFixed(2)} to ${r.controlled.toFixed(2)}`).join("; ")}.`);
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - 26})`)
-    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("+.1f")).tickSize(-(height - 32)))
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - AXIS_ROOM + 16})`)
+    .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("+.1f")).tickSize(-(height - AXIS_ROOM + 10)))
     .call(g => g.select(".domain").remove())
     .call(g => g.selectAll(".tick line").attr("stroke-dasharray", "2 4"));
-  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", height - 26).attr("stroke", INK.black).attr("stroke-width", 1.5);
-  svg.append("text").attr("class", "lab").attr("x", x(0) + 6).attr("y", height - 32).text("no link");
+  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", height - AXIS_ROOM + 16).attr("stroke", INK.black).attr("stroke-width", 1.5);
+  svg.append("text").attr("class", "lab").attr("x", x(0) + 6).attr("y", height - AXIS_ROOM + 10).text("no link");
+  svg.append("text").attr("class", "lab").attr("x", x.range()[1]).attr("y", height - 2).attr("text-anchor", "end").text("link strength, −1 to +1 →");
   rows.forEach((r, i) => {
     const cy = i * rowH + rowH / 2, good = holdsUp(r);
     const g = svg.append("g")
       .on("pointermove", event => showTip(event, DATA[r.key].name, `ρ ${signed(r.raw)} across the city, ${signed(r.controlled)} at equal distance from the centre (p ${r.p < 0.001 ? "< 0.001" : `= ${r.p.toFixed(3)}`}, n = ${r.n})`))
       .on("pointerleave", hideTip);
     g.append("rect").attr("x", 0).attr("y", cy - rowH / 2).attr("width", width).attr("height", rowH).attr("fill", "transparent");
-    g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy + 5).text(DATA[r.key].name);
+    g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", cy).text(DATA[r.key].name);
+    g.append("text").attr("class", "lab").attr("x", 0).attr("y", cy + 17).text(`${r.n} areas`);
     const bar = g.append("line").attr("y1", cy).attr("y2", cy).attr("x1", x(r.raw)).attr("x2", x(r.controlled))
-      .attr("stroke", good ? INK.green : INK.soft).attr("stroke-width", 6).attr("stroke-linecap", "round").attr("stroke-opacity", 0.3);
+      .attr("stroke", good ? INK.green : INK.blue).attr("stroke-width", 6).attr("stroke-linecap", "round").attr("stroke-opacity", 0.3);
     g.append("circle").attr("cx", x(r.raw)).attr("cy", cy).attr("r", 8).attr("fill", INK.stock).attr("stroke", INK.blue).attr("stroke-width", 2.5);
-    const dot = g.append("circle").attr("cx", x(r.controlled)).attr("cy", cy).attr("r", 9).attr("fill", good ? INK.green : "#a9acb6").style("mix-blend-mode", "multiply");
-    g.append("text").attr("class", "lab-name").attr("x", x(r.controlled)).attr("y", cy - 15).attr("text-anchor", "middle").text(signed(r.controlled));
+    const dot = g.append("circle").attr("cx", x(r.controlled)).attr("cy", cy).attr("r", 9).attr("fill", good ? INK.green : INK.blue).attr("fill-opacity", good ? 1 : FADED_OPACITY).style("mix-blend-mode", "multiply");
+    // Near zero the label would sit on the zero rule: move it to the left of the rule.
+    const nearZero = Math.abs(r.controlled) < NEAR_ZERO;
+    g.append("text").attr("class", "lab-name").attr("y", cy - 15)
+      .attr("x", nearZero ? x(0) - 6 : x(r.controlled)).attr("text-anchor", nearZero ? "end" : "middle").text(signed(r.controlled));
     if (!REDUCED) {
       bar.attr("x2", x(r.raw)).transition().delay(200 + i * 80).duration(MOTION_MS * 1.4).ease(EASE).attr("x2", x(r.controlled));
       dot.attr("cx", x(r.raw)).transition().delay(200 + i * 80).duration(MOTION_MS * 1.4).ease(EASE).attr("cx", x(r.controlled));
@@ -444,6 +473,7 @@ const BCN_VIEWS = {
   airbnb: { label: "Tourist flats", field: "airbnb_entire_per_km2", prefix: "Entire-home Airbnbs", axis: "Entire-home Airbnbs per km²", scale: () => d3.scaleSqrt(), format: d3.format(",.0f") },
 };
 let bcnView = "expat";
+const LEADER_MIN = 14; // px a label must move before it gets a leader line
 function drawBcn() {
   const root = document.getElementById("bcn");
   const expat = correlation("bcn", BCN_VIEWS.expat.prefix), airbnb = correlation("bcn", BCN_VIEWS.airbnb.prefix);
@@ -476,6 +506,7 @@ function drawBcn() {
     .on("pointermove", (event, p) => showTip(event, shortName(p.name), `${pct(p.index)} matcha · ${BCN_VIEWS.expat.format(p.expat_share_2026)} expats · ${BCN_VIEWS.airbnb.format(p.airbnb_entire_per_km2)} Airbnbs/km²`))
     .on("pointerleave", hideTip);
   const labelled = points.slice().sort((a, b) => b.index - a.index).slice(0, 3);
+  const leaders = svg.append("g").selectAll("line").data(labelled).join("line").attr("stroke", INK.soft).attr("stroke-width", 1);
   const names = svg.append("g").selectAll("text").data(labelled).join("text").attr("class", "lab-name")
     .attr("y", p => y(p.index) - 12).attr("text-anchor", "middle").text(p => shortName(p.name));
   let first = true;
@@ -489,16 +520,33 @@ function drawBcn() {
     xAxis.transition(t).call(d3.axisBottom(x).ticks(5).tickFormat(view.format)).call(g => g.select(".domain").attr("stroke", INK.rule));
     xLabel.text(`${view.axis} →`);
     dots.transition(t).attr("cx", p => x(p[view.field])).attr("fill", bcnView === "expat" ? INK.green : INK.blue);
-    // Stack labels upward when two would collide (approximate width from the text length).
+    // Each label tries above, left, right and below its dot (boxes from approximate text width);
+    // only when all three collide is it stacked upward, with a leader line back to the dot.
     const boxes = [];
+    const overlaps = c => boxes.some(b => c.x0 < b.x1 + 4 && c.x1 > b.x0 - 4 && Math.abs(b.y - c.y) < 15);
     const spots = new Map(labelled.map(p => {
-      const lx = Math.min(Math.max(x(p[view.field]), plot.left + 44), plot.right - 44), half = shortName(p.name).length * 3.6;
-      let ly = y(p.index) - 12;
-      while (boxes.some(b => Math.abs(b.x - lx) < b.half + half + 4 && Math.abs(b.y - ly) < 15)) ly -= 15;
-      boxes.push({ x: lx, y: ly, half });
-      return [p, [lx, ly]];
+      const dx = x(p[view.field]), dy = y(p.index), w = shortName(p.name).length * 7.2;
+      const box = (lx, ly, anchor) => {
+        const x0 = anchor === "middle" ? lx - w / 2 : anchor === "end" ? lx - w : lx;
+        return { lx, ly, anchor, x0, x1: x0 + w, y: ly };
+      };
+      const candidates = [box(dx, dy - 12, "middle"), box(dx - 11, dy + 4, "end"), box(dx + 11, dy + 4, "start"), box(dx, dy + 22, "middle")]
+        .filter(c => c.x0 >= 0 && c.x1 <= plot.right);
+      let spot = candidates.find(c => !overlaps(c));
+      if (!spot) {
+        spot = box(Math.min(Math.max(dx, plot.left + w / 2), plot.right - w / 2), dy - 12, "middle");
+        while (overlaps(spot)) spot = box(spot.lx, spot.ly - 15, "middle");
+        spot.stacked = true;
+      }
+      boxes.push(spot);
+      return [p, spot];
     }));
-    names.transition(t).attr("x", p => spots.get(p)[0]).attr("y", p => spots.get(p)[1]);
+    names.attr("text-anchor", p => spots.get(p).anchor)
+      .transition(t).attr("x", p => spots.get(p).lx).attr("y", p => spots.get(p).ly);
+    leaders.transition(t)
+      .attr("x1", p => x(p[view.field])).attr("y1", p => y(p.index) - 7)
+      .attr("x2", p => spots.get(p).lx).attr("y2", p => spots.get(p).ly + 3)
+      .attr("stroke-opacity", p => (spots.get(p).stacked && y(p.index) - 12 - spots.get(p).ly > LEADER_MIN ? 1 : 0));
     const row = correlation("bcn", view.prefix), strong = row.partial_p_value < P_SIGNIFICANT;
     const rho = document.getElementById("bcn-rho");
     const value = document.createElement("span"), label = document.createElement("span");
@@ -548,7 +596,7 @@ function drawWho() {
   rest.textContent = signed(rows.at(-1).row.partial_rho_ctrl_distance);
   title.append(north, ", the rest of the world ", rest, ".");
 
-  const width = root.clientWidth, narrow = width < 640;
+  const width = root.clientWidth, narrow = width < NARROW;
   const rowH = 52, labelW = narrow ? 150 : 230;
   const height = rows.length * rowH + 30;
   const x = d3.scaleLinear().domain([-0.6, 0.8]).range([labelW, width - 50]);
@@ -566,7 +614,7 @@ function drawWho() {
     svg.append("text").attr("class", "lab-name").attr("y", cy + 5)
       .attr("x", value >= 0 ? x(value) + 8 : x(value) - 8).attr("text-anchor", value >= 0 ? "start" : "end").text(signed(value));
   });
-  svg.append("text").attr("class", "lab").attr("x", x(0) + 8).attr("y", height - 4).text("more of them, more matcha →");
+  svg.append("text").attr("class", "lab").attr("x", x(0) + 8).attr("y", height - 4).text(narrow ? "more matcha →" : "more of them, more matcha →");
   svg.append("text").attr("class", "lab").attr("x", x(0) - 8).attr("y", height - 4).attr("text-anchor", "end").text("← less");
 }
 

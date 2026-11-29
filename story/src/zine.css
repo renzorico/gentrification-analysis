@@ -8,6 +8,8 @@
   --ink-black: #1d1d1b;
   --ink-soft: #4b4d55;   /* secondary text, 8.1:1 on stock */
   --rule: #d7d9e0;
+  /* Riso ink grain: speckled coverage, used as a mask on solid ink areas. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --gutter: clamp(18px, 5vw, 72px);
   --measure: 1240px;
   --display: "Bricolage Grotesque", system-ui, sans-serif;
@@ -15,8 +17,11 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; overflow-x: clip; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .plate-pink { animation: none; }
+}
 body {
   margin: 0;
   background: var(--stock);
@@ -48,20 +53,28 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   grid-column: 1 / -1; grid-row: 1;
   position: relative; z-index: 2;
   margin: 0; align-self: end;
-  font-size: clamp(72px, 12.5vw, 210px);
-  font-weight: 800; font-stretch: 75%;
+  font-size: clamp(64px, 17vw, 290px);
+  font-weight: 800; font-stretch: 75%; white-space: nowrap;
   line-height: .8; letter-spacing: -.04em; text-transform: uppercase;
   pointer-events: none;
 }
-/* Pink plate printed first, green on top: the pink shows only where the plates miss. */
-.plate { display: block; }
-.plate-green { position: relative; color: var(--ink-green); }
+.overprint br { display: none; }
+/* Two translucent inks, green multiplied over pink: where the plates overlap the print goes
+   dark, where they miss each ink shows alone. Both carry the riso grain. */
+.plate { display: block; -webkit-mask-image: var(--grain); mask-image: var(--grain); -webkit-mask-size: 160px; mask-size: 160px; }
+.plate-green { position: relative; color: var(--ink-green); mix-blend-mode: multiply; opacity: .92; }
+/* The pink plate is a halftone screen (about half coverage), so the overlap reads as green
+   with dark dots and the letters stay green-led. */
 .plate-pink {
-  position: absolute; inset: 0; color: var(--ink-pink);
-  transform: translate(.035em, .028em);
+  position: absolute; inset: 0; color: var(--ink-pink); opacity: .9;
+  -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 56%), var(--grain);
+  mask-image: radial-gradient(circle, #000 52%, transparent 56%), var(--grain);
+  -webkit-mask-size: 6px 6px, 160px; mask-size: 6px 6px, 160px;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+  transform: translate(.05em, .035em);
   animation: register 1.4s var(--ease-out) .15s both;
 }
-@keyframes register { from { transform: translate(.14em, -.06em); } to { transform: translate(.035em, .028em); } }
+@keyframes register { from { transform: translate(.16em, -.07em); } to { transform: translate(.05em, .035em); } }
 .hook {
   grid-column: 1; grid-row: 2;
   margin: clamp(18px, 3vh, 32px) 0 0; max-width: 30ch;
@@ -75,7 +88,7 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   min-height: 300px; align-self: stretch;
 }
 .hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.hero-art .tape { position: absolute; right: 8%; bottom: 10%; font-size: 20px; }
+.hero-art .tape { position: absolute; right: 4%; bottom: 4%; font-size: 20px; }
 
 /* ---------- Search ---------- */
 .search { grid-column: 1; grid-row: 3; position: relative; z-index: 5; margin-top: 22px; width: min(100%, 460px); }
@@ -87,7 +100,7 @@ html { scrollbar-color: var(--ink-green) var(--stock); }
   transform: rotate(-1.2deg);
   transition: transform .3s var(--ease-out), box-shadow .3s var(--ease-out);
 }
-.search input::placeholder { color: #0d3a23; opacity: 1; }
+.search input::placeholder { color: var(--ink-black); opacity: 1; }
 .search input:focus { outline: none; transform: rotate(0); box-shadow: 0 0 0 3px var(--stock), 0 0 0 6px var(--ink-blue); }
 .search input::-webkit-search-cancel-button { filter: brightness(0); }
 #q-list {
@@ -152,16 +165,16 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 .card .none { font-size: 17px; margin-top: 10px; }
 .key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 16px; font-size: 15px; color: var(--ink-soft); }
 .key svg { display: block; }
+.key .item { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .key .ends { display: flex; align-items: center; gap: 10px; }
 .tape {
   display: inline-block; padding: 3px 10px 4px; white-space: nowrap;
   font: 700 15px var(--display); font-stretch: 85%; color: var(--ink-black);
-  background: color-mix(in srgb, var(--ink-pink) 78%, transparent);
-  mix-blend-mode: multiply;
+  background: color-mix(in srgb, var(--ink-pink) 72%, var(--stock));
   box-shadow: 0 2px 4px rgba(29, 29, 27, .12);
 }
 .stickers { position: absolute; inset: 0; pointer-events: none; }
-.stickers .tape.mine { background: var(--ink-black); color: var(--stock); mix-blend-mode: normal; z-index: 1; }
+.stickers .tape.mine { background: var(--ink-black); color: var(--stock); z-index: 1; }
 .stickers .tape { position: absolute; transform-origin: left center; }
 .stickers .tape.in { animation: stick .6s var(--ease-out) both; }
 @keyframes stick { from { translate: 0 -14px; scale: 1.15; } to { translate: 0 0; scale: 1; } }
@@ -185,7 +198,8 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 
 /* colophon */
 .colophon { padding: clamp(80px, 14vh, 150px) 0 64px; }
-.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; counter-reset: step; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .steps li { padding-top: 14px; border-top: 3px solid var(--ink-black); font-size: 16px; }
 .steps b { display: block; font-size: 20px; font-stretch: 85%; }
 .caveat { margin: 36px 0 0; max-width: 68ch; font-size: 19px; line-height: 1.45; }
@@ -197,10 +211,18 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 .lab-strong { font: 700 16px var(--display); font-stretch: 85%; fill: var(--ink-black); }
 .lab-name { font: 600 13px var(--display); fill: var(--ink-black); }
 
+@media (max-width: 640px) {
+  /* One swipeable row of cities so the whole strip sits in the first screen. */
+  .city-strip { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-right: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 6px 0; }
+  .city-strip .pill { flex: none; scroll-snap-align: start; }
+}
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; grid-template-rows: auto auto auto auto auto; min-height: auto; }
-  .overprint { grid-row: 1; }
-  .hero-art { grid-column: 1; grid-row: 2; min-height: 300px; margin-top: 8px; }
+  .overprint { grid-row: 1; white-space: normal; font-size: 34vw; }
+  .overprint br { display: inline; }
+  .hero-art .tape { font-size: 16px; right: 0; bottom: -4px; }
+  .steps { grid-template-columns: 1fr; }
+  .hero-art { grid-column: 1; grid-row: 2; min-height: 220px; margin-top: 8px; }
   .hook { grid-row: 3; }
   .search { grid-row: 4; }
   .city-strip { grid-row: 5; }

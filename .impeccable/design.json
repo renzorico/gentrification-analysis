@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T16:14:48+00:00",
+  "title": "Design System: The Matcha Index",
+  "extensions": {
+    "colorMeta": {
+      "stock": {
+        "role": "neutral",
+        "displayName": "White Stock",
+        "tonalRamp": [
+          "#4c4c4b",
+          "#7e7e7e",
+          "#b1b1b0",
+          "#dfdfdd",
+          "#fdfdfb",
+          "#fefefc",
+          "#fefefd",
+          "#fffffe"
+        ]
+      },
+      "ink-green": {
+        "role": "primary",
+        "displayName": "Riso Green",
+        "tonalRamp": [
+          "#00331c",
+          "#00542e",
+          "#007640",
+          "#009551",
+          "#00a95c",
+          "#59c795",
+          "#99ddbe",
+          "#d9f2e7"
+        ]
+      },
+      "ink-blue": {
+        "role": "secondary",
+        "displayName": "Riso Blue",
+        "tonalRamp": [
+          "#002439",
+          "#003c60",
+          "#005486",
+          "#006aa8",
+          "#0078bf",
+          "#59a7d5",
+          "#99c9e5",
+          "#d9ebf5"
+        ]
+      },
+      "ink-pink": {
+        "role": "tertiary",
+        "displayName": "Fluorescent Pink",
+        "tonalRamp": [
+          "#4d1635",
+          "#802458",
+          "#b2327b",
+          "#e03f9b",
+          "#ff48b0",
+          "#ff88cc",
+          "#ffb6df",
+          "#ffe4f3"
+        ]
+      },
+      "ink-black": {
+        "role": "neutral",
+        "displayName": "Key Black",
+        "tonalRamp": [
+          "#090908",
+          "#0e0e0e",
+          "#141413",
+          "#1a1a18",
+          "#1d1d1b",
+          "#6c6c6b",
+          "#a5a5a4",
+          "#dddddd"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "tonalRamp": [
+          "#17171a",
+          "#26262a",
+          "#34363b",
+          "#42444b",
+          "#4b4d55",
+          "#8a8b90",
+          "#b7b8bb",
+          "#e4e4e6"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule Grey",
+        "tonalRamp": [
+          "#414143",
+          "#6c6c70",
+          "#96989d",
+          "#bdbfc5",
+          "#d7d9e0",
+          "#e5e6eb",
+          "#eff0f3",
+          "#f9f9fa"
+        ]
+      },
+      "pink-wash": {
+        "role": "tertiary",
+        "displayName": "Pink Wash",
+        "canonical": "color-mix(in srgb, #ff48b0 26%, #fdfdfb)"
+      },
+      "green-wash": {
+        "role": "primary",
+        "displayName": "Green Wash",
+        "canonical": "color-mix(in srgb, #00a95c 18%, #fdfdfb)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The overprinted hero title only, uppercase."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One per spread, written as the finding, max 20ch."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "The single number a panel shows: card index 84px, correlation readout clamp(90px, 10vw, 140px)."
+      },
+      "hook": {
+        "displayName": "Hook",
+        "purpose": "Hero one-line hook, max 30ch."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Area name in the card."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text, tabular figures; caveat at 19px/1.45, 68ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Pills and controls; search input at 19px."
+      },
+      "tape": {
+        "displayName": "Tape",
+        "purpose": "Tape sticker labels."
+      },
+      "chart-label": {
+        "displayName": "Chart label",
+        "purpose": "Axis ticks and notes in Soft Ink; 600 Key Black for direct labels; row names 700 16px at 85% width."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sticker-lift",
+        "value": "0 10px 24px -12px rgba(0, 120, 70, .55)",
+        "purpose": "Green search sticker at rest."
+      },
+      {
+        "name": "search-focus",
+        "value": "0 0 0 3px #fdfdfb, 0 0 0 6px #0078bf",
+        "purpose": "Search sticker focus ring."
+      },
+      {
+        "name": "dropdown-sheet",
+        "value": "0 18px 40px -18px rgba(29, 29, 27, .45), 0 0 0 1px #d7d9e0",
+        "purpose": "Search results list."
+      },
+      {
+        "name": "tape-edge",
+        "value": "0 2px 4px rgba(29, 29, 27, .12)",
+        "purpose": "Tape stickers."
+      },
+      {
+        "name": "focus-outline",
+        "value": "outline: 3px solid #0078bf; outline-offset: 2px",
+        "purpose": "Global :focus-visible."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The only easing; d3.easeExpOut in charts."
+      },
+      {
+        "name": "base-duration",
+        "value": "650ms",
+        "purpose": "Chart transitions run at 1.3x to 1.6x."
+      },
+      {
+        "name": "plate-registration",
+        "value": "845ms, green plate from translate(14px, -10px) (hero 22px, -16px) to 0",
+        "purpose": "Map plate slides into register on draw."
+      },
+      {
+        "name": "title-registration",
+        "value": "1.4s after .15s, pink plate from translate(.14em, -.06em) to (.035em, .028em)",
+        "purpose": "Hero overprint settles."
+      },
+      {
+        "name": "sticker-drop",
+        "value": "600ms, from translate 0 -14px scale 1.15, staggered 300ms + 120ms each",
+        "purpose": "Map tape stickers arrive."
+      },
+      {
+        "name": "row-stagger",
+        "value": "60-90ms per row; Airbnb rows 200ms + 80ms",
+        "purpose": "Data entry from origin or from the before value."
+      },
+      {
+        "name": "hero-cycle",
+        "value": "3600ms",
+        "purpose": "Hero halftone city rotation; pauses on hover; off under reduced motion."
+      },
+      {
+        "name": "micro",
+        "value": ".2s pills, .3s search, .12s tooltip opacity, .4s readout colour",
+        "purpose": "State transitions."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Disables registration, data entry, sticker drops, hero cycle and smooth scroll; content visible from frame one."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "chart-narrow",
+        "value": "640px"
+      },
+      {
+        "name": "stack",
+        "value": "860px"
+      }
+    ],
+    "halftone": {
+      "cell": "6px",
+      "angle": "15deg",
+      "dotRadii": [
+        0.45,
+        0.85,
+        1.2,
+        1.5,
+        1.8,
+        2.1,
+        2.45,
+        2.85
+      ],
+      "binEdges": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35
+      ],
+      "unscored": "5px blue hatch at 45deg, 0.7px stroke, 35% opacity",
+      "outlinePlate": "blue 0.7px at 75% opacity, translate(1.6px, 1.1px), multiply",
+      "pick": "pink fill 55% opacity, 1.4px Key Black stroke, multiply"
+    }
+  },
+  "components": [
+    {
+      "name": "Search Sticker",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "The primary action: a tilted green pill that straightens on focus.",
+      "html": "<input class=\"ds-search\" type=\"search\" placeholder=\"Find your neighbourhood\">",
+      "css": ".ds-search { width: 100%; max-width: 460px; height: 58px; padding: 0 22px; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 600; font-size: 19px; color: var(--ink-black, #1d1d1b); background: var(--ink-green, #00a95c); border: 0; border-radius: 999px; box-shadow: 0 10px 24px -12px rgba(0, 120, 70, .55); transform: rotate(-1.2deg); transition: transform .3s cubic-bezier(.16, 1, .3, 1), box-shadow .3s cubic-bezier(.16, 1, .3, 1); } .ds-search::placeholder { color: #0d3a23; opacity: 1; } .ds-search:focus, .ds-search:focus-visible { outline: none; transform: rotate(0); box-shadow: 0 0 0 3px var(--stock, #fdfdfb), 0 0 0 6px var(--ink-blue, #0078bf); }"
+    },
+    {
+      "name": "Pill",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "City tabs and view switches: hand-cut outline pills.",
+      "html": "<div class=\"ds-pills\"><button class=\"ds-pill\" type=\"button\">Madrid</button><button class=\"ds-pill\" type=\"button\" aria-pressed=\"true\">Barcelona</button><button class=\"ds-pill\" type=\"button\">Lisbon</button></div>",
+      "css": ".ds-pills { display: flex; flex-wrap: wrap; gap: 8px; } .ds-pill { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 600; font-size: 16px; font-stretch: 90%; padding: 8px 16px; border-radius: 999px; cursor: pointer; color: var(--ink-black, #1d1d1b); background: transparent; border: 2px solid var(--ink-black, #1d1d1b); transition: background .2s cubic-bezier(.16, 1, .3, 1), transform .2s cubic-bezier(.16, 1, .3, 1), color .2s; } .ds-pill:hover { transform: rotate(-2deg); background: color-mix(in srgb, var(--ink-green, #00a95c) 18%, var(--stock, #fdfdfb)); } .ds-pill:focus-visible { outline: 3px solid var(--ink-blue, #0078bf); outline-offset: 2px; } .ds-pill[aria-pressed=\"true\"] { background: var(--ink-black, #1d1d1b); color: var(--stock, #fdfdfb); transform: rotate(-1.5deg); }"
+    },
+    {
+      "name": "Area Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The pink-wash slab beside the map showing one area's index.",
+      "html": "<aside class=\"ds-card\"><div class=\"ds-card-name\">El Born</div><div class=\"ds-card-group\">Ciutat Vella · Barcelona</div><div class=\"ds-card-big\">41%<small> matcha</small></div><div class=\"ds-card-split\"><i style=\"flex:41\"></i><i style=\"flex:59\"></i></div><div class=\"ds-card-counts\"><span>82 trend</span><span>118 traditional</span></div></aside>",
+      "css": ".ds-card { width: 300px; padding: 22px 22px 20px; border-radius: 22px; background: color-mix(in srgb, var(--ink-pink, #ff48b0) 26%, var(--stock, #fdfdfb)); color: var(--ink-black, #1d1d1b); transform: rotate(1.2deg); font-family: 'Bricolage Grotesque', system-ui, sans-serif; } .ds-card-name { font-size: 26px; font-weight: 800; font-stretch: 80%; line-height: 1; letter-spacing: -.01em; } .ds-card-group { color: var(--ink-soft, #4b4d55); font-size: 15px; margin-top: 4px; } .ds-card-big { font-size: 84px; font-weight: 800; font-stretch: 75%; line-height: .9; margin: 14px 0 4px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .ds-card-big small { font-size: 20px; font-weight: 600; letter-spacing: 0; } .ds-card-split { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 12px 0 8px; } .ds-card-split i:first-child { background: var(--ink-green, #00a95c); } .ds-card-split i:last-child { background: var(--ink-blue, #0078bf); } .ds-card-counts { display: flex; justify-content: space-between; font-size: 15px; }"
+    },
+    {
+      "name": "Tape Sticker",
+      "kind": "custom",
+      "refersTo": "tape",
+      "description": "Multiplied pink tape labels on the map; the visitor's pick is black.",
+      "html": "<div class=\"ds-tapes\"><span class=\"ds-tape\" style=\"rotate:-3deg\">El Born 41%</span><span class=\"ds-tape\" style=\"rotate:2.5deg\">Gràcia 38%</span><span class=\"ds-tape ds-tape-mine\" style=\"rotate:-1.5deg\">Sants 22%</span></div>",
+      "css": ".ds-tapes { display: flex; gap: 16px; padding: 12px; background: var(--stock, #fdfdfb); } .ds-tape { display: inline-block; padding: 3px 10px 4px; white-space: nowrap; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 15px; font-stretch: 85%; color: var(--ink-black, #1d1d1b); background: color-mix(in srgb, var(--ink-pink, #ff48b0) 78%, transparent); mix-blend-mode: multiply; box-shadow: 0 2px 4px rgba(29, 29, 27, .12); } .ds-tape-mine { background: var(--ink-black, #1d1d1b); color: var(--stock, #fdfdfb); mix-blend-mode: normal; }"
+    },
+    {
+      "name": "Tooltip",
+      "kind": "custom",
+      "refersTo": "tooltip",
+      "description": "Key Black pointer tooltip for chart marks.",
+      "html": "<div class=\"ds-tip\"><b>Gràcia</b><span>Barcelona · 38% matcha</span></div>",
+      "css": ".ds-tip { display: inline-block; padding: 8px 12px; max-width: 260px; border-radius: 12px; background: var(--ink-black, #1d1d1b); color: var(--stock, #fdfdfb); font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 15px; line-height: 1.35; } .ds-tip b { display: block; font-size: 17px; }"
+    },
+    {
+      "name": "Overprint Title",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "Green plate over a misregistered pink plate that slides into register.",
+      "html": "<h1 class=\"ds-over\"><span class=\"ds-plate ds-plate-pink\" aria-hidden=\"true\">Matcha<br>Index</span><span class=\"ds-plate ds-plate-green\">Matcha<br>Index</span></h1>",
+      "css": ".ds-over { position: relative; margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 96px; font-weight: 800; font-stretch: 75%; line-height: .8; letter-spacing: -.04em; text-transform: uppercase; } .ds-plate { display: block; } .ds-plate-green { position: relative; color: var(--ink-green, #00a95c); } .ds-plate-pink { position: absolute; inset: 0; color: var(--ink-pink, #ff48b0); transform: translate(.035em, .028em); animation: ds-register 1.4s cubic-bezier(.16, 1, .3, 1) .15s both; } @keyframes ds-register { from { transform: translate(.14em, -.06em); } to { transform: translate(.035em, .028em); } } @media (prefers-reduced-motion: reduce) { .ds-plate-pink { animation: none; } }"
+    },
+    {
+      "name": "Halftone Key",
+      "kind": "custom",
+      "refersTo": "ink-green",
+      "description": "The eight halftone dot sizes between the two amenity categories.",
+      "html": "<div class=\"ds-key\"><span>Corner bars, bakeries, markets</span><svg width=\"176\" height=\"22\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"0.99\" fill=\"#00a95c\"/><circle cx=\"33\" cy=\"11\" r=\"1.87\" fill=\"#00a95c\"/><circle cx=\"55\" cy=\"11\" r=\"2.64\" fill=\"#00a95c\"/><circle cx=\"77\" cy=\"11\" r=\"3.3\" fill=\"#00a95c\"/><circle cx=\"99\" cy=\"11\" r=\"3.96\" fill=\"#00a95c\"/><circle cx=\"121\" cy=\"11\" r=\"4.62\" fill=\"#00a95c\"/><circle cx=\"143\" cy=\"11\" r=\"5.39\" fill=\"#00a95c\"/><circle cx=\"165\" cy=\"11\" r=\"6.27\" fill=\"#00a95c\"/></svg><span>Specialty coffee, pilates, brunch</span></div>",
+      "css": ".ds-key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 15px; color: var(--ink-soft, #4b4d55); } .ds-key svg { display: block; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Neighbourhood Riso Zine",
+    "overview": "The page is a risograph zine printed on bright white stock with three fluorescent inks and a black key plate. Every mark behaves like ink on paper: colour plates overprint with multiply, they land slightly off register, and magnitude is printed as a halftone screen rather than a flat choropleth. Labels are strips of tape stuck onto the print; controls are hand-cut pills that sit a degree or two off square.\n\nDensity is low and the voice is loud: one giant claim per spread, set as a computed sentence, with a single chart under it. Display type is condensed and heavy; running text stays at normal width so it reads easily. Colour carries meaning before words do, so the ink roles are fixed across every chart and component.\n\nThe build rejects the dark newsroom scrollytelling page (sticky map, paragraphs scrolling past it). The zine is light, flat, and spread-based.",
+    "keyCharacteristics": [
+      "White stock, three riso inks, black key plate.",
+      "Multiply overprint everywhere inks meet.",
+      "Halftone dot size encodes the Matcha Index.",
+      "Plate misregistration as the signature, animated once as \"registration\".",
+      "Tape stickers for labels, tilted pills for controls."
+    ],
+    "rules": [
+      {
+        "name": "The Fixed Inks Rule",
+        "body": "Green always means trend, blue always means traditional or structure, pink always means \"yours\" or \"typical\". A chart that needs a fourth meaning uses Soft Ink, not a new hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Multiply Rule",
+        "body": "Wherever two inks can meet (map plates, beeswarm dots, bars, the median tick, tape, green headline words), the top ink uses `mix-blend-mode: multiply`. Inks darken where they overlap; they never cover each other opaquely.",
+        "section": "colors"
+      },
+      {
+        "name": "The Key Plate Rule",
+        "body": "Black is the text and chrome ink. Fluorescent inks carry data and emphasis; they do not set paragraphs, captions, or small labels.",
+        "section": "colors"
+      },
+      {
+        "name": "The Squeeze Rule",
+        "body": "Hierarchy comes from width and weight, not from a second family. Bigger means narrower and heavier.",
+        "section": "typography"
+      },
+      {
+        "name": "The Headline Is The Finding Rule",
+        "body": "Spread headlines are computed claims from the data, not section names. The number or group that proves the claim is the emphasis word.",
+        "section": "typography"
+      },
+      {
+        "name": "The Off-Register Rule",
+        "body": "The signature depth cue is a second plate shifted a few pixels: the pink title plate sits at (0.035em, 0.028em) behind the green, and the blue map outline sits at (1.6px, 1.1px) over the green screen. Keep the offset small enough that it reads as print, not as a drop shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hand-Cut Rule",
+        "body": "Anything stuck onto the page (stickers, pills, the card, the search) carries a small tilt between 0.6 and 3 degrees. Charts, type, and the grid stay square.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** keep the ink roles fixed: green trend, blue traditional or structure, pink the visitor's pick or the typical value, black for text and chrome.",
+      "**Do** multiply every ink that can overlap another, and print magnitude on maps as the 6px, 15-degree halftone screen.",
+      "**Do** write each spread headline as a computed finding with one emphasis word in green (or blue for the opposing value).",
+      "**Do** tilt stuck-on objects (pills, stickers, card, search) by 0.6-3 degrees and keep charts square.",
+      "**Do** run every animation on the expo ease-out and gate it behind `prefers-reduced-motion`, with content visible from frame one."
+    ],
+    "donts": [
+      "**Don't** introduce a fourth hue for a new category; use Soft Ink for \"neither\" or \"fades\".",
+      "**Don't** set body text, captions, or small labels in a fluorescent ink.",
+      "**Don't** fill an area flat by value; use the halftone screen, with the blue hatch for areas under 30 places.",
+      "**Don't** shift a plate far enough to read as a drop shadow; misregistration stays within a few pixels (about 0.035em on type).",
+      "**Don't** move the page to a dark background or pin a map behind scrolling paragraphs."
+    ]
+  }
+}
