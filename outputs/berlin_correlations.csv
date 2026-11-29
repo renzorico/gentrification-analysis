@@ -1,0 +1,4 @@
+variable,n,spearman_rho,p_value,partial_rho_ctrl_distance,partial_p_value
+Entire-home Airbnbs per km2 (2026),87,0.602,0.0,0.371,0.0
+Classified places per km2 (commercial density),87,0.534,0.0,0.227,0.036
+Distance to Friedrichstrasse (km),87,-0.512,0.0,,

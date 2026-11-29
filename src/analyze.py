@@ -1,6 +1,6 @@
 """Correlate the Matcha Index with demographics per city, controlling for centrality.
 
-Usage: python src/analyze.py bcn|cdmx
+Usage: python src/analyze.py bcn|cdmx|medellin|bogota|madrid|lisbon|berlin|paris
 Outputs (committed, small): outputs/<city>_correlations.csv, <city>_map.png, <city>_scatter.png
 """
 
@@ -70,6 +70,7 @@ CITIES = {
             "income_2023": "Disposable income per person (2023)",
             "expat_share_change": "Change in expat share 2015-2026",
             "income_growth": "Income growth 2015-2023",
+            "airbnb_entire_per_km2": "Entire-home Airbnbs per km2 (2026)",
             "dist_centre_km": "Distance to Placa Catalunya (km)",
         },
         scatter_x="expat_share_2026",
@@ -121,6 +122,32 @@ CITIES = {
         scatter_x_symlog=True,
         label_column="name",
     ),
+}
+
+
+def european_city(name: str, unit: str, centre: str) -> CityConfig:
+    """Cities with official neighbourhoods and Inside Airbnb, but no demographics here."""
+    return CityConfig(
+        name=name,
+        table_file=f"{name.lower()}_areas.gpkg",
+        unit=unit,
+        predictors={
+            "airbnb_entire_per_km2": "Entire-home Airbnbs per km2 (2026)",
+            "places_per_km2": "Classified places per km2 (commercial density)",
+            "dist_centre_km": f"Distance to {centre} (km)",
+        },
+        scatter_x="airbnb_entire_per_km2",
+        scatter_x_label="Entire-home Airbnb listings per km2 (2026, symlog)",
+        scatter_x_symlog=True,
+        label_column="name",
+    )
+
+
+CITIES |= {
+    "madrid": european_city("Madrid", "barrio", "Puerta del Sol"),
+    "lisbon": european_city("Lisbon", "freguesia", "Rossio"),
+    "berlin": european_city("Berlin", "Bezirksregion", "Friedrichstrasse"),
+    "paris": european_city("Paris", "quartier", "Chatelet"),
 }
 
 

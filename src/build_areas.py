@@ -1,8 +1,11 @@
-"""Build per-area tables for cities whose units come from Overture divisions (Medellin, Bogota).
+"""Build per-area tables for cities without census units in this repo.
+
+Medellin, Bogota (Overture divisions) and Madrid, Lisbon, Berlin, Paris (official
+neighbourhood polygons).
 
 No population data is available for these units, so Airbnb density is per km2, not per
 dwelling (it partly measures how dense the area is; the distance control helps only partly).
-Usage: python src/build_areas.py medellin|bogota
+Usage: python src/build_areas.py medellin|bogota|madrid|lisbon|berlin|paris
 Output: data/processed/<city>_areas.gpkg and <city>_areas.csv
 """
 
@@ -21,18 +24,22 @@ RAW_DIR = ROOT / "data" / "raw"
 OUT_DIR = ROOT / "data" / "processed"
 
 WGS84 = 4326
-METRIC_CRS = 3116  # MAGNA-SIRGAS / Colombia Bogota zone, metres
 
 CITY_CENTRES = {
     "medellin": (-75.5684, 6.2518),  # Parque Berrio
     "bogota": (-74.0560, 4.6560),  # Calle 72 / Carrera 7, Chapinero financial core
+    "madrid": (-3.7038, 40.4168),  # Puerta del Sol
+    "lisbon": (-9.1393, 38.7139),  # Rossio
+    "berlin": (13.3889, 52.5170),  # Unter den Linden / Friedrichstrasse
+    "paris": (2.3470, 48.8589),  # Chatelet
 }
 
 
 def load_areas(city: str) -> gpd.GeoDataFrame:
     raw = pd.read_parquet(RAW_DIR / city / "areas.parquet")
+    columns = ["id", "name"] + (["group"] if "group" in raw else [])
     return gpd.GeoDataFrame(
-        raw[["id", "name"]].rename(columns={"id": "area_id"}),
+        raw[columns].rename(columns={"id": "area_id"}),
         geometry=shapely.from_wkb(raw["geometry_wkb"]),
         crs=WGS84,
     )
@@ -75,13 +82,14 @@ def airbnb_counts(city: str, areas: gpd.GeoDataFrame) -> pd.DataFrame | None:
 
 def build(city: str) -> gpd.GeoDataFrame:
     areas = load_areas(city)
-    metric = areas.to_crs(METRIC_CRS)
+    metric_crs = areas.estimate_utm_crs()  # metres, local UTM zone
+    metric = areas.to_crs(metric_crs)
     centre = gpd.GeoSeries(
         gpd.points_from_xy(*[[c] for c in CITY_CENTRES[city]]), crs=WGS84
     )
     areas["area_km2"] = metric.area / 1e6
     areas["dist_centre_km"] = (
-        metric.centroid.distance(centre.to_crs(METRIC_CRS).iloc[0]) / 1e3
+        metric.centroid.distance(centre.to_crs(metric_crs).iloc[0]) / 1e3
     )
 
     table = areas.set_index("area_id").join(amenity_counts(city, areas))

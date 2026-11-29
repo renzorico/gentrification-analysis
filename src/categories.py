@@ -33,6 +33,7 @@ TREND_CATEGORIES = {
     "poke_restaurant",
     "bagel_shop",
     "coworking_space",
+    "salad_bar",
 }
 
 TRADITIONAL_CATEGORIES = {
@@ -59,6 +60,12 @@ TRADITIONAL_CATEGORIES = {
     "lottery_vendor",
     # Mexico City
     "taco_restaurant",
+    # Europe: corner bar-tobacconist, brasserie, Berlin Spaeti and Doener, beer garden
+    "bar_tabac",
+    "brasserie",
+    "kiosk",
+    "doner_kebab_restaurant",
+    "beer_garden",
 }
 
 # Categories where the name may flip a place to trend or traditional.
@@ -76,6 +83,11 @@ FOOD_DRINK_CATEGORIES = {
     "delicatessen",
     "mexican_restaurant",
     "smoothie_juice_bar",
+    "pub",
+    "bistro",
+    "portuguese_restaurant",
+    "german_restaurant",
+    "french_restaurant",
 }
 # In Mexico City juice bars and boxing gyms are mostly traditional/working-class, so juice
 # bars are decided by name and boxing/cycling classes are not counted at all.
@@ -86,12 +98,18 @@ NAME_ONLY_CATEGORIES = {
     "restaurant",
     "mexican_restaurant",
     "smoothie_juice_bar",
+    "pub",
+    "bistro",
+    "portuguese_restaurant",
+    "german_restaurant",
+    "french_restaurant",
 }
 
 TREND_NAME_PATTERN = re.compile(
     r"matcha|specialty|especialidad|especialitat|roaster|roast|coffee|brunch|"
     r"kombucha|a[cç]a[ií]|poke|sourdough|masa madre|natural wine|vins? naturals?|"
-    r"vinos? naturales?|plant[- ]based|vegan|smoothie|juice|cold[- ]press",
+    r"vinos? naturales?|plant[- ]based|vegan|smoothie|juice|cold[- ]press|"
+    r"r[öo]ster|r[öo]sterei|torr[ée]fa|especialidade|flat white|third wave",
     re.IGNORECASE,
 )
 TRADITIONAL_NAME_PATTERN = re.compile(
@@ -99,7 +117,13 @@ TRADITIONAL_NAME_PATTERN = re.compile(
     r"\bmes[oó]n\b|cervecer[ií]a|cerveseria|"
     # Mexico City
     r"taquer[ií]a|\btacos\b|\bfonda\b|cocina econ[oó]mica|antojitos|tamales|carnitas|"
-    r"pancita|barbacoa|quesadillas|abarrotes|miscel[aá]nea|tortiller[ií]a|cantina|pulquer[ií]a|\bjugos\b|juguer[ií]a",
+    r"pancita|barbacoa|quesadillas|abarrotes|miscel[aá]nea|tortiller[ií]a|cantina|pulquer[ií]a|\bjugos\b|juguer[ií]a|"
+    # Lisbon
+    r"\btasca\b|taberna|pastelaria|padaria|churrasqueira|cervejaria|marisqueira|\bsnack|"
+    # Berlin
+    r"kneipe|gastst[äa]tte|wirtshaus|imbiss|sp[äa]ti\b|sp[äa]tkauf|konditorei|b[äa]ckerei|d[öo]ner|"
+    # Paris
+    r"\bbistrot?\b|brasserie|\btabac\b|\bpmu\b|troquet|boulangerie",
     re.IGNORECASE,
 )
 

@@ -10,6 +10,7 @@ import geopandas as gpd
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_areas import airbnb_counts  # noqa: E402
 from categories import TRADITIONAL, TREND, classify_place  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,11 +128,20 @@ def build() -> gpd.GeoDataFrame:
         .join(nationality_shares(BASELINE_YEAR))
         .join(mean_income(INCOME_CURRENT_YEAR).rename_axis("codi_barri"))
         .join(mean_income(BASELINE_YEAR).rename_axis("codi_barri"))
+        .join(
+            airbnb_counts("bcn", barris.rename(columns={"codi_barri": "area_id"}))
+            .rename_axis("codi_barri")
+        )
     )
     table[["n_trend", "n_traditional"]] = table[["n_trend", "n_traditional"]].fillna(0)
     table["matcha_index"] = table["n_trend"] / (
         table["n_trend"] + table["n_traditional"]
     )
+    table[["n_airbnb", "n_airbnb_entire"]] = table[
+        ["n_airbnb", "n_airbnb_entire"]
+    ].fillna(0)
+    # Same definition as the other cities, so Barcelona joins the cross-city comparison.
+    table["airbnb_entire_per_km2"] = table["n_airbnb_entire"] / table["area_km2"]
     table["trend_per_10k"] = table["n_trend"] / table[f"pop_{CURRENT_YEAR}"] * 1e4
     table["expat_share_change"] = (
         table[f"expat_share_{CURRENT_YEAR}"] - table[f"expat_share_{BASELINE_YEAR}"]

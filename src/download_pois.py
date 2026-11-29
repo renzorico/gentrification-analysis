@@ -21,6 +21,10 @@ CITY_BBOXES: dict[str, tuple[float, float, float, float]] = {
     "cdmx": (-99.365, 19.048, -98.940, 19.593),
     "medellin": (-75.66, 6.16, -75.52, 6.33),
     "bogota": (-74.23, 4.47, -73.99, 4.84),
+    "madrid": (-3.84, 40.31, -3.52, 40.56),
+    "lisbon": (-9.235, 38.69, -9.085, 38.80),
+    "berlin": (13.08, 52.33, 13.77, 52.68),
+    "paris": (2.224, 48.815, 2.47, 48.903),
 }
 
 
@@ -31,6 +35,8 @@ def download_places(city: str) -> Path:
         print(f"skip  {target}")
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
+    # Write then rename, so an interrupted run never leaves a file that looks complete.
+    partial = target.with_suffix(".part")
 
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;")
@@ -53,10 +59,11 @@ def download_places(city: str) -> Path:
             FROM read_parquet('{PLACES_PATH}', hive_partitioning = 1)
             WHERE bbox.xmin BETWEEN ? AND ?
               AND bbox.ymin BETWEEN ? AND ?
-        ) TO '{target}' (FORMAT PARQUET)
+        ) TO '{partial}' (FORMAT PARQUET)
         """,
         [xmin, xmax, ymin, ymax],
     )
+    partial.rename(target)
     count = con.execute(f"SELECT count(*) FROM '{target}'").fetchone()[0]
     print(f"saved {target} ({count} places)")
     return target
