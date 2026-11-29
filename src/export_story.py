@@ -8,9 +8,14 @@ import json
 import re
 from pathlib import Path
 
+import sys
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from story_tests import city_tests, timeline  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = ROOT / "data" / "processed"
@@ -32,7 +37,12 @@ CITIES = {
         "group": "nom_districte",
         "extra": ["expat_share_2026", "foreign_share_2026", "income_2023", AIRBNB],
     },
-    "madrid": {"name": "Madrid", "file": "madrid_areas.gpkg", "unit": "barrio"},
+    "madrid": {
+        "name": "Madrid",
+        "file": "madrid_areas.gpkg",
+        "unit": "barrio",
+        "extra": [AIRBNB, "foreign_share"],
+    },
     "lisbon": {
         "name": "Lisbon",
         "file": "lisbon_areas.gpkg",
@@ -44,8 +54,14 @@ CITIES = {
         "file": "paris_areas.gpkg",
         "unit": "quartier",
         "group": None,
+        "extra": [AIRBNB, "foreign_share"],
     },
-    "berlin": {"name": "Berlin", "file": "berlin_areas.gpkg", "unit": "area"},
+    "berlin": {
+        "name": "Berlin",
+        "file": "berlin_areas.gpkg",
+        "unit": "area",
+        "extra": [AIRBNB, "foreign_share", "eu_foreign_share"],
+    },
     "cdmx": {
         "name": "Mexico City",
         "file": "cdmx_cells.gpkg",
@@ -133,6 +149,7 @@ def city_payload(key: str, spec: dict) -> dict:
         "n_traditional": int(table["n_traditional"].sum()),
         "median_index": clean_number(table.loc[table["reliable"], "matcha_index"].median()),
         "correlations": correlations,
+        "tests": city_tests(key, pd.DataFrame(table[table["reliable"]].drop(columns="geometry"))),
         "geo": {"type": "FeatureCollection", "features": features},
     }
 
@@ -151,6 +168,17 @@ def main() -> None:
     text = round_coordinates(json.dumps(payload, ensure_ascii=False))
     target = STORY_DIR / "data.js"
     target.write_text(f"window.DATA = {text};\n", encoding="utf-8")
+    print(f"saved {target} ({target.stat().st_size / 1024:.0f} KB)")
+
+    # Tourist-flat timeline: a separate file, fetched only when its section is reached.
+    timelines = {}
+    for key in CITIES:
+        bounds = gpd.read_file(PROCESSED_DIR / (DEFAULTS | CITIES[key])["file"]).total_bounds
+        result = timeline(key, tuple(bounds))
+        if result:
+            timelines[key] = result
+    target = STORY_DIR / "timeline.json"
+    target.write_text(json.dumps(timelines, separators=(",", ":")), encoding="utf-8")
     print(f"saved {target} ({target.stat().st_size / 1024:.0f} KB)")
 
 

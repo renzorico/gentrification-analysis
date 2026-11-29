@@ -18,6 +18,7 @@ import shapely
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from categories import TRADITIONAL, TREND, classify_place  # noqa: E402
+from residents import RESIDENTS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw"
@@ -108,6 +109,9 @@ def build(city: str) -> gpd.GeoDataFrame:
     ]
     if airbnb is not None:
         table["airbnb_entire_per_km2"] = table["n_airbnb_entire"] / table["area_km2"]
+    if city in RESIDENTS:  # foreign residents (Madrid, Berlin, Paris)
+        residents = RESIDENTS[city]()
+        table = table.join(residents)  # both indexed by area id
     return table.reset_index()
 
 

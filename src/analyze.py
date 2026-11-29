@@ -125,13 +125,24 @@ CITIES = {
 }
 
 
-def european_city(name: str, unit: str, centre: str) -> CityConfig:
-    """Cities with official neighbourhoods and Inside Airbnb, but no demographics here."""
+RESIDENT_PREDICTORS = {
+    "foreign_share": "Foreign residents share",
+    "eu_foreign_share": "EU foreign residents share",
+    "non_eu_foreign_share": "Non-EU foreign residents share",
+}
+
+
+def european_city(
+    name: str, unit: str, centre: str, residents: tuple[str, ...] = ()
+) -> CityConfig:
+    """Cities with official neighbourhoods and Inside Airbnb; `residents` lists the
+    foreign-resident columns this city has (src/residents.py)."""
     return CityConfig(
         name=name,
         table_file=f"{name.lower()}_areas.gpkg",
         unit=unit,
         predictors={
+            **{column: RESIDENT_PREDICTORS[column] for column in residents},
             "airbnb_entire_per_km2": "Entire-home Airbnbs per km2 (2026)",
             "places_per_km2": "Classified places per km2 (commercial density)",
             "dist_centre_km": f"Distance to {centre} (km)",
@@ -144,10 +155,15 @@ def european_city(name: str, unit: str, centre: str) -> CityConfig:
 
 
 CITIES |= {
-    "madrid": european_city("Madrid", "barrio", "Puerta del Sol"),
+    "madrid": european_city("Madrid", "barrio", "Puerta del Sol", ("foreign_share",)),
     "lisbon": european_city("Lisbon", "freguesia", "Rossio"),
-    "berlin": european_city("Berlin", "Bezirksregion", "Friedrichstrasse"),
-    "paris": european_city("Paris", "quartier", "Chatelet"),
+    "berlin": european_city(
+        "Berlin",
+        "Bezirksregion",
+        "Friedrichstrasse",
+        ("foreign_share", "eu_foreign_share", "non_eu_foreign_share"),
+    ),
+    "paris": european_city("Paris", "quartier", "Chatelet", ("foreign_share",)),
 }
 
 

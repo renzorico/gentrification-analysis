@@ -7,3 +7,4 @@ requests>=2.32
 matplotlib>=3.9
 scipy>=1.14
 jupyterlab>=4.2
+openpyxl

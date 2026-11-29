@@ -1,4 +1,5 @@
 variable,n,spearman_rho,p_value,partial_rho_ctrl_distance,partial_p_value
+Foreign residents share,104,-0.28,0.004,-0.408,0.0
 Entire-home Airbnbs per km2 (2026),106,0.445,0.0,0.29,0.003
 Classified places per km2 (commercial density),106,0.371,0.0,0.174,0.076
 Distance to Puerta del Sol (km),106,-0.353,0.0,,
