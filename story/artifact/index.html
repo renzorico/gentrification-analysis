@@ -152,7 +152,12 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 /* Tour: the map stays put while one card per city scrolls past it. */
 .tour { padding-top: clamp(72px, 14vh, 150px); }
 .tour-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; }
-.tour-graphic { position: sticky; top: 5vh; height: 90vh; align-self: start; display: flex; flex-direction: column; gap: 12px; }
+/* Sized so the page break, title and whole map fit one screen on arrival; then it sticks centred. */
+.tour-graphic {
+  --tour-map-h: min(90vh, calc(100svh - 270px));
+  position: sticky; top: calc((100svh - var(--tour-map-h)) / 2); height: var(--tour-map-h);
+  align-self: start; display: flex; flex-direction: column; gap: 12px;
+}
 #map { position: relative; flex: 1; min-height: 0; }
 #map > svg, #map > .stickers { position: absolute; inset: 0; }
 #map > svg { overflow: hidden; }
@@ -220,7 +225,8 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 /* Barcelona trio: three maps of the same barris */
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2.4vw, 32px); margin-top: 18px; }
 .trio-map { margin: 0; display: grid; gap: 10px; align-content: start; }
-.trio-map svg { display: block; width: 100%; height: auto; overflow: hidden; }
+/* Short screens shrink the maps so the trio still fits one screen; the viewBox keeps them centred. */
+.trio-map svg { display: block; width: 100%; height: auto; max-height: max(240px, calc(100svh - 450px)); overflow: hidden; }
 .trio-map svg path { cursor: crosshair; }
 .trio-map figcaption { display: grid; gap: 6px; justify-items: start; }
 .trio-map figcaption b { font-size: 30px; font-weight: 800; font-stretch: 75%; line-height: 1; letter-spacing: -.02em; }
@@ -353,7 +359,8 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 
 /* ---------- Timeline ---------- */
 .timeline-stage { position: relative; margin-top: 12px; }
-#timeline-canvas { display: block; width: 100%; height: min(70vh, 620px); }
+/* Leaves room for the page break, title, caption, controls and city tabs on arrival. */
+#timeline-canvas { display: block; width: 100%; height: clamp(320px, calc(100svh - 410px), 620px); }
 .timeline .year {
   position: absolute; top: 0; right: 0; pointer-events: none;
   font-size: clamp(64px, 11vw, 150px); font-weight: 800; font-stretch: 75%; line-height: .8; letter-spacing: -.04em;
@@ -500,7 +507,7 @@ em.pink { color: var(--ink-pink) !important; }
 
 /* ---------- Chapters: a page break at the top of every section, plus a side index ---------- */
 .chapter {
-  display: flex; align-items: center; gap: 12px; margin: 0 0 22px; padding-top: 14px;
+  display: flex; align-items: center; gap: 12px; margin: 0 0 22px; padding-top: 14px; scroll-margin-top: 12px;
   border-top: 2px dashed var(--ink-black);
   font: 700 14px var(--display); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-soft);
 }
@@ -1850,9 +1857,17 @@ function setupChapters() {
     label.textContent = mark.dataset.label;
     number.textContent = mark.querySelector("span").textContent;
     link.append(label, number);
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      mark.scrollIntoView({ block: "start" });
+      history.replaceState(null, "", link.hash);
+    });
     nav.append(link);
-    return { section, link };
+    return { section, mark, link };
   });
+  // A shared link with a hash lands on the page break too, not on the padding above it.
+  const target = entries.find(({ section }) => `#${section.id}` === location.hash);
+  if (target) requestAnimationFrame(() => target.mark.scrollIntoView({ block: "start" }));
   const hero = document.querySelector(".hero");
   let queued = false;
   const update = () => {

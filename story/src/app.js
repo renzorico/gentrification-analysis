@@ -1155,9 +1155,17 @@ function setupChapters() {
     label.textContent = mark.dataset.label;
     number.textContent = mark.querySelector("span").textContent;
     link.append(label, number);
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      mark.scrollIntoView({ block: "start" });
+      history.replaceState(null, "", link.hash);
+    });
     nav.append(link);
-    return { section, link };
+    return { section, mark, link };
   });
+  // A shared link with a hash lands on the page break too, not on the padding above it.
+  const target = entries.find(({ section }) => `#${section.id}` === location.hash);
+  if (target) requestAnimationFrame(() => target.mark.scrollIntoView({ block: "start" }));
   const hero = document.querySelector(".hero");
   let queued = false;
   const update = () => {
