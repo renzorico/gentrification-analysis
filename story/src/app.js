@@ -22,7 +22,6 @@ const levelOf = value => d3.bisectRight(BIN_EDGES, value);
 const fold = text => (text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const reliableAreas = key => DATA[key].geo.features.filter(f => f.properties.reliable && f.properties.name);
 const ranked = key => reliableAreas(key).slice().sort((a, b) => b.properties.index - a.properties.index);
-const listJoin = items => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /* ---------- Inks: halftone patterns shared by every map ---------- */
 function buildInks() {
@@ -248,7 +247,11 @@ function drawSorter() {
   const width = root.clientWidth, narrow = width < NARROW;
   const radius = narrow ? 2.6 : 3.3, gap = narrow ? 7 : SORTER_GAP;
   const trendDots = Math.round(SORTER_DOTS * totalTrend() / totalPlaces());
-  const columns = Math.floor((width / 2 - gap * 2) / gap);
+  // Each pile spans exactly the text column under it (same gap as .piles), edge to edge.
+  const columnGap = parseFloat(getComputedStyle(document.querySelector(".piles")).columnGap) || 0;
+  const pileWidth = (width - columnGap) / 2;
+  const columns = Math.floor((pileWidth - radius * 2) / gap) + 1;
+  const step = (pileWidth - radius * 2) / (columns - 1);
   const rows = Math.ceil((SORTER_DOTS - trendDots) / columns);
   const height = rows * gap + gap * 2;
   root.style.height = `${height}px`;
@@ -260,7 +263,7 @@ function drawSorter() {
   dots.forEach(dot => {
     const slot = dot.trend ? trendSlot++ : tradSlot++;
     const column = slot % columns, row = Math.floor(slot / columns);
-    dot.x1 = (dot.trend ? gap : width / 2 + gap) + column * gap;
+    dot.x1 = (dot.trend ? 0 : pileWidth + columnGap) + radius + column * step;
     dot.y1 = height - gap - row * gap;
   });
   const marks = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(d3.shuffle(dots.slice(), random)).join("circle")
@@ -280,7 +283,6 @@ function drawSorter() {
 
 /** The index, said with squares: 10 places in the median neighbourhood and in the most
  * matcha one, then every neighbourhood as one dot in a swarm so the two can be told apart. */
-const SWARM_PAD = 14; // px around the swarm for the end dots and labels
 const SWARM_LABEL_ROOM = 40; // px above the swarm for the median and max tags
 function dodge(items, position, radius) {
   // Beeswarm: each dot (in x order) takes the free spot closest to the middle line.
@@ -345,7 +347,8 @@ function drawFormula() {
   root.append(swarm);
   const width = swarm.clientWidth, narrow = width < NARROW;
   const radius = narrow ? 2.4 : 4;
-  const x = d3.scaleLinear().domain([0, Math.ceil(leader.value * 10) / 10]).range([SWARM_PAD, width - SWARM_PAD]);
+  // Dots run edge to edge: 0% on the text's left edge, the max on the right edge.
+  const x = d3.scaleLinear().domain([0, leader.value]).range([radius, width - radius]);
   const dots = dodge(scored, s => x(s.value), radius + 0.4);
   const spread = d3.max(dots, d => Math.abs(d.cy)) + radius;
   const middle = SWARM_LABEL_ROOM + spread, axisY = middle + spread + 8;
@@ -353,7 +356,9 @@ function drawFormula() {
   const svg = d3.select(swarm).append("svg").attr("width", width).attr("height", height)
     .attr("role", "img").attr("aria-label", `All ${scored.length} neighbourhoods by Matcha Index: median ${pct(median)}, maximum ${pct(leader.value)}.`);
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${axisY})`)
-    .call(d3.axisBottom(x).ticks(narrow ? 4 : 8).tickFormat(d3.format(".0%")).tickSize(0)).call(g => g.select(".domain").remove());
+    .call(d3.axisBottom(x).tickValues(d3.range(0, leader.value, narrow ? 0.1 : 0.05)).tickFormat(d3.format(".0%")).tickSize(0))
+    .call(g => g.select(".domain").remove())
+    .call(g => g.select(".tick text").attr("text-anchor", "start").attr("dx", -radius));
   const medianLine = svg.append("line").attr("x1", x(median)).attr("x2", x(median)).attr("y1", SWARM_LABEL_ROOM - 6).attr("y2", axisY - 4)
     .attr("stroke", INK.blue).attr("stroke-width", 3).attr("stroke-linecap", "round");
   const medianTag = svg.append("text").attr("class", "swarm-tag median").attr("x", x(median)).attr("y", SWARM_LABEL_ROOM - 14)
@@ -369,7 +374,7 @@ function drawFormula() {
     .on("pointerleave", function () { d3.select(this).attr("r", radius); hideTip(); })
     .on("click", (_, d) => openCity(d.key, d.feature));
   const maxDot = dots.find(d => d.feature === leader.feature);
-  const maxTag = svg.append("text").attr("class", "swarm-tag max").attr("x", Math.min(maxDot.cx, width - SWARM_PAD)).attr("y", SWARM_LABEL_ROOM - 14)
+  const maxTag = svg.append("text").attr("class", "swarm-tag max").attr("x", maxDot.cx).attr("y", SWARM_LABEL_ROOM - 14)
     .attr("text-anchor", "end").text(`max ${pct(leader.value)}`);
   const maxLeader = svg.append("line").attr("x1", maxDot.cx).attr("x2", maxDot.cx).attr("y1", SWARM_LABEL_ROOM - 6).attr("y2", middle + maxDot.cy - radius - 3)
     .attr("stroke", INK.pink).attr("stroke-width", 2).attr("stroke-dasharray", "3 3");
@@ -739,60 +744,48 @@ function stopTimeline() {
   document.getElementById("timeline-play").textContent = "Play";
 }
 
-/* ---------- Verdict board ---------- */
+/* ---------- Verdict: claims down, cities across, one stamp per cell ---------- */
 const CLAIMS = [
-  { id: "airbnb", claim: "Matcha follows the tourist flats", question: "does matcha follow the tourist flats?", most: "the most tourist flats", least: "the fewest" },
-  { id: "expat", claim: "Matcha follows wealthy expats", question: "does matcha follow wealthy expats?", most: "the most expats", least: "the fewest" },
-  { id: "foreign", claim: "Matcha follows foreigners in general", question: "does matcha follow foreigners in general?", most: "the most foreign residents", least: "the fewest" },
-  { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
+  { id: "airbnb", label: "Tourist flats", question: "does matcha follow the tourist flats?", most: "the most tourist flats", least: "the fewest" },
+  { id: "expat", label: "Wealthy expats", question: "does matcha follow wealthy expats?", most: "the most expats", least: "the fewest" },
+  { id: "foreign", label: "Foreigners overall", question: "does matcha follow foreigners in general?", most: "the most foreign residents", least: "the fewest" },
+  { id: "south", label: "Migrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
 ];
 const STAMPS = {
-  holds: { word: "True", note: "It holds even comparing centre with centre and outskirts with outskirts." },
-  centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare centre with centre and the link disappears." },
-  opposite: { word: "The opposite", note: "Comparing centre with centre, more of them means less matcha." },
-  none: { word: "No link", note: "No clear difference, in the centre or outside it." },
+  holds: { word: "True", key: "holds centre vs centre", note: "It holds even comparing centre with centre and outskirts with outskirts." },
+  centre: { word: "Centre", key: "only because both crowd the centre", note: "Both simply crowd the centre. Compare centre with centre and the link disappears." },
+  opposite: { word: "Opposite", key: "more of them, less matcha", note: "Comparing centre with centre, more of them means less matcha." },
+  none: { word: "No link", key: "no clear difference", note: "No clear difference, in the centre or outside it." },
 };
-const VERDICT_ORDER = ["holds", "centre", "none", "opposite"];
-let evidence = { key: "bcn", claim: "expat" };
-function claimSummary(claim, results) {
-  const by = verdict => results.filter(r => r.test.verdict === verdict).map(r => DATA[r.key].name);
-  const holds = by("holds"), opposite = by("opposite");
-  if (holds.length && !opposite.length) return `True in ${holds.length} of ${results.length} cities.`;
-  if (holds.length) return `True in ${listJoin(holds)}. The opposite in ${listJoin(opposite)}.`;
-  if (opposite.length) return `The opposite in ${listJoin(opposite)}.`;
-  return "No city shows it once the centre is taken out.";
-}
+const VERDICT_ORDER = ["holds", "centre", "opposite", "none"];
+const CITY_SHORT = { cdmx: "CDMX" };
+let evidence = { key: "madrid", claim: "airbnb" };
 function drawBoard() {
-  const board = d3.select("#board");
+  const board = d3.select("#board").style("--cities", CITY_KEYS.length);
   board.selectAll("*").remove();
+  board.append("div").attr("class", "corner").attr("role", "columnheader").text("Matcha follows…");
+  CITY_KEYS.forEach(key => board.append("div").attr("class", "city-head").attr("role", "columnheader")
+    .attr("title", DATA[key].name).text(CITY_SHORT[key] || DATA[key].name));
   CLAIMS.forEach(claim => {
-    const results = CITY_KEYS.filter(key => DATA[key].tests?.[claim.id])
-      .map(key => ({ key, test: DATA[key].tests[claim.id] }))
-      .sort((a, b) => VERDICT_ORDER.indexOf(a.test.verdict) - VERDICT_ORDER.indexOf(b.test.verdict));
-    const row = board.append("div").attr("class", "claim").attr("role", "row");
-    const head = row.append("div").attr("class", "claim-head");
-    head.append("h3").text(claim.claim);
-    head.append("p").text(claimSummary(claim, results));
-    const stamps = row.append("div").attr("class", "stamps");
-    results.forEach((result, i) => {
-      stamps.append("button").attr("type", "button").attr("role", "gridcell")
-        .attr("class", `stamp ${result.test.verdict}`).attr("data-key", result.key).attr("data-claim", claim.id)
-        .style("--tilt", `${[-4, 3, -2, 5, -3, 2, -5][i % 7]}deg`)
-        .style("--delay", `${i * 90}ms`)
-        .html(`<span>${DATA[result.key].name}</span><b>${STAMPS[result.test.verdict].word}</b>`)
-        .on("click", () => { evidence = { ...evidence, key: result.key, claim: claim.id }; drawEvidence(); });
+    board.append("div").attr("class", "claim-label").attr("role", "rowheader").text(claim.label);
+    CITY_KEYS.forEach((key, i) => {
+      const test = DATA[key].tests?.[claim.id];
+      if (!test) { board.append("div").attr("class", "cell empty").attr("role", "gridcell").attr("title", "No data for this city").text("·"); return; }
+      board.append("button").attr("type", "button").attr("role", "gridcell")
+        .attr("class", `cell stamp ${test.verdict}`).attr("data-key", key).attr("data-claim", claim.id)
+        .attr("aria-label", `${DATA[key].name}, ${claim.label}: ${STAMPS[test.verdict].word}`)
+        .style("--tilt", `${[-4, 3, -2, 5, -3, 2, -5, 4][i % 8]}deg`)
+        .style("--delay", `${(CLAIMS.indexOf(claim) * CITY_KEYS.length + i) * 20}ms`)
+        .text(STAMPS[test.verdict].word)
+        .on("click", () => { evidence = { key, claim: claim.id }; drawEvidence(); });
     });
   });
+  d3.select("#verdict-key").selectAll("li").data(VERDICT_ORDER).join("li")
+    .html(v => `<span class="stamp ${v}">${STAMPS[v].word}</span> ${STAMPS[v].key}`);
   const root = document.getElementById("board");
   if (REDUCED) root.classList.add("stamped"); else onView(root, () => root.classList.add("stamped"));
   drawEvidence();
 }
-/** Rings glyph: the city split into an inner and an outer band. */
-const RINGS_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>`;
-const EVIDENCE_VIEWS = [
-  { view: "overall", title: "Whole city", note: "The quarter of neighbourhoods with the most against the quarter with the fewest." },
-  { view: "same_distance", title: "Centre vs centre", note: "The same split, made separately among central, middle and outer neighbourhoods, then averaged: the fair fight." },
-];
 function drawEvidence() {
   const claim = CLAIMS.find(c => c.id === evidence.claim);
   const test = DATA[evidence.key].tests[evidence.claim];
@@ -800,39 +793,33 @@ function drawEvidence() {
     return this.dataset.key === evidence.key && this.dataset.claim === evidence.claim;
   });
   const root = d3.select("#evidence");
-  if (root.select(".views").empty()) {
+  if (root.select(".bars").empty()) {
     root.html("");
+    root.append("p").attr("class", "evidence-city");
     root.append("h3");
-    root.append("p").attr("class", "definition");
-    const views = root.append("div").attr("class", "views");
-    EVIDENCE_VIEWS.forEach(({ view, title, note }) => {
-      const block = views.append("div").attr("class", `view ${view}`);
-      const head = block.append("div").attr("class", "view-head");
-      if (view === "same_distance") head.append("span").attr("class", "rings").html(RINGS_SVG);
-      head.append("b").text(title);
-      block.append("p").attr("class", "view-note").text(note);
-      ["high", "low"].forEach(side => {
-        const bar = block.append("div").attr("class", `bar ${side}`);
-        bar.append("span").attr("class", "bar-label");
-        bar.append("div").attr("class", "track").append("i");
-        bar.append("b").attr("class", "bar-value");
-      });
+    root.append("p").attr("class", "evidence-stamp");
+    root.append("p").attr("class", "view-note").text("Centre vs centre: the gap left once central areas are compared only with central ones.");
+    const bars = root.append("div").attr("class", "bars");
+    ["high", "low"].forEach(side => {
+      const bar = bars.append("div").attr("class", `bar ${side}`);
+      bar.append("span").attr("class", "bar-label");
+      bar.append("div").attr("class", "track").append("i");
+      bar.append("b").attr("class", "bar-value");
     });
-    root.append("p").attr("class", "verdict-note");
+    root.append("p").attr("class", "whole-city");
   }
-  root.select("h3").text(`${DATA[evidence.key].name}: ${claim.question}`);
-  root.select(".definition").text(test.definition ? `Here that means ${test.definition}. ${test.n} neighbourhoods.` : `${test.n} neighbourhoods compared.`);
-  const scale = Math.max(test.overall.high, test.overall.low, test.same_distance.high, test.same_distance.low, 0.3);
-  EVIDENCE_VIEWS.forEach(({ view }) => {
-    const values = test[view];
-    [["high", `With ${claim.most}`], ["low", `With ${claim.least}`]].forEach(([side, label]) => {
-      const bar = root.select(`.view.${view} .bar.${side}`);
-      bar.select(".bar-label").text(label);
-      bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
-      bar.select(".bar-value").text(pct(values[side]));
-    });
+  root.select(".evidence-city").text(DATA[evidence.key].name);
+  root.select("h3").text(claim.question.charAt(0).toUpperCase() + claim.question.slice(1));
+  root.select(".evidence-stamp").attr("class", `evidence-stamp ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
+  const values = test.same_distance;
+  const scale = Math.max(values.high, values.low, test.overall.high, test.overall.low, 0.3);
+  [["high", `Areas with ${claim.most}`], ["low", `Areas with ${claim.least}`]].forEach(([side, label]) => {
+    const bar = root.select(`.bar.${side}`);
+    bar.select(".bar-label").text(label);
+    bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
+    bar.select(".bar-value").text(pct(values[side]));
   });
-  root.select(".verdict-note").attr("class", `verdict-note ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
+  root.select(".whole-city").text(`Whole city, before the fair fight: ${pct(test.overall.high)} vs ${pct(test.overall.low)} matcha. ${test.n} neighbourhoods${test.definition ? `; here “${claim.label.toLowerCase()}” means ${test.definition}` : ""}.`);
 }
 
 /* ---------- Barcelona: three maps of the same barris, side by side ---------- */
@@ -1132,13 +1119,28 @@ function setupGameKeys() {
   });
 }
 
-/* ---------- Colophon ---------- */
-function writeCaveat() {
-  const cities = CITY_KEYS.map(k => `${DATA[k].name} ${DATA[k].n_reliable}`).join(", ");
-  document.getElementById("caveat").textContent =
-    "These are links between neighbourhoods: they show where trend shops, residents and tourist flats meet, not which one brings the other. " +
-    "Nationality detail exists for Barcelona (Global North vs the rest) and Berlin (EU vs non-EU); Madrid and Paris publish foreign vs national only; Lisbon, Bogotá and Mexico City have tourist flats only, Medellín neither. " +
-    `Neighbourhoods scored: ${cities}.`;
+/* ---------- Colophon: what data each city has ---------- */
+const COVERAGE_COLUMNS = [
+  { label: "Areas scored", value: key => `${DATA[key].n_reliable} ${DATA[key].unit.endsWith("cell") ? "grid cells" : `${DATA[key].unit}s`}` },
+  { label: "Tourist flats", value: key => Boolean(DATA[key].tests?.airbnb) },
+  { label: "Foreign residents", value: key => Boolean(DATA[key].tests?.foreign) },
+  { label: "By origin", value: key => Boolean(DATA[key].tests?.expat || DATA[key].tests?.south) },
+];
+function drawCoverage() {
+  document.getElementById("recipe-places").textContent = fmt(totalPlaces());
+  const table = d3.select("#coverage").style("--columns", COVERAGE_COLUMNS.length);
+  table.selectAll("*").remove();
+  table.append("span").attr("class", "cov-head").attr("role", "columnheader").text("City");
+  COVERAGE_COLUMNS.forEach(column => table.append("span").attr("class", "cov-head").attr("role", "columnheader").text(column.label));
+  CITY_KEYS.forEach(key => {
+    table.append("span").attr("class", "cov-city").attr("role", "rowheader").text(DATA[key].name);
+    COVERAGE_COLUMNS.forEach(column => {
+      const value = column.value(key);
+      const cell = table.append("span").attr("role", "cell");
+      if (typeof value === "string") cell.attr("class", "cov-n").text(value);
+      else cell.attr("class", `cov-mark ${value ? "yes" : "no"}`).attr("aria-label", value ? "yes" : "no").text(value ? "✓" : "–");
+    });
+  });
 }
 
 /* ---------- Chapters: side index of the sections, current one highlighted ---------- */
@@ -1214,7 +1216,7 @@ drawBoard();
 drawBcn();
 startGame();
 setupGameKeys();
-writeCaveat();
+drawCoverage();
 setupChapters();
 let resizeTimer = null;
 let lastWidth = window.innerWidth;

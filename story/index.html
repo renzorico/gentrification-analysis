@@ -251,13 +251,35 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 #tip b { display: block; font-size: 17px; }
 
 /* colophon */
-.colophon { padding: clamp(80px, 14vh, 150px) 0 64px; }
-.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 1100px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.steps li { padding-top: 14px; border-top: 3px solid var(--ink-black); font-size: 16px; }
-.steps b { display: block; font-size: 20px; font-stretch: 85%; }
-.caveat { margin: 36px 0 0; max-width: 68ch; font-size: 19px; line-height: 1.45; }
-.sources { margin: 22px 0 0; color: var(--ink-soft); font-size: 14px; }
+.colophon { padding: clamp(80px, 14vh, 150px) 0 56px; }
+.recipe { margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; counter-reset: none; }
+.recipe li { padding: 18px 18px 20px; border-radius: 20px; background: color-mix(in srgb, var(--ink-green) 9%, var(--stock)); }
+.recipe li:nth-child(2) { background: color-mix(in srgb, var(--ink-blue) 9%, var(--stock)); }
+.recipe li:nth-child(3) { background: color-mix(in srgb, var(--ink-pink) 14%, var(--stock)); }
+.recipe li:nth-child(4) { background: color-mix(in srgb, var(--ink-black) 6%, var(--stock)); }
+.recipe span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink-black); color: var(--stock); font-weight: 800; font-size: 15px; rotate: -6deg; }
+.recipe b { display: block; margin-top: 10px; font-size: 24px; font-weight: 800; font-stretch: 78%; line-height: 1; }
+.recipe p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; }
+.colophon-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); margin-top: 36px; }
+.colophon h3 { margin: 0 0 12px; font-size: 24px; font-weight: 800; font-stretch: 78%; line-height: 1; }
+.coverage-table { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) repeat(calc(var(--columns) - 1), minmax(0, 1fr)); font-size: 15px; }
+.coverage-table > span { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); }
+.cov-head { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); border-bottom: 2px solid var(--ink-black) !important; }
+.cov-city { font-weight: 700; }
+.cov-n { color: var(--ink-soft); }
+.cov-mark { font-weight: 800; }
+.cov-mark.yes { color: #00744a; }
+.cov-mark.no { color: var(--rule); }
+.limits ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.limits li { padding-left: 16px; border-left: 3px solid var(--ink-pink); font-size: 16px; line-height: 1.4; }
+.limits li b { display: block; }
+.credits { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 28px; margin-top: 40px; padding-top: 16px; border-top: 2px dashed var(--ink-black); }
+.sources { margin: 0; max-width: 80ch; color: var(--ink-soft); font-size: 13px; }
+.made { flex: none; padding: 6px 14px 7px; background: var(--ink-black); color: var(--stock); font-weight: 700; text-decoration: none; rotate: -1.5deg; transition: rotate .25s var(--ease-out), background .2s; }
+.made:hover { rotate: 1deg; background: var(--ink-pink); color: var(--ink-black); }
+@media (max-width: 1000px) { .recipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .colophon-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .recipe { grid-template-columns: 1fr; } .coverage-table { font-size: 13px; } }
 
 /* chart text */
 .axis text, .lab { font: 400 13px var(--display); fill: var(--ink-soft); }
@@ -275,7 +297,6 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
   .overprint { grid-row: 1; white-space: normal; font-size: 34vw; }
   .overprint br { display: inline; }
   .hero-art .tape { font-size: 16px; right: 0; bottom: -4px; }
-  .steps { grid-template-columns: 1fr; }
   .hero-art { grid-column: 1; grid-row: 2; min-height: 220px; margin-top: 8px; }
   .hook { grid-row: 3; }
   .search { grid-row: 4; }
@@ -317,7 +338,7 @@ main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); }
 .pile span { display: block; margin-top: 6px; font-size: 15px; font-weight: 400; color: var(--ink-soft); max-width: 34ch; }
 .formula { margin-top: 56px; }
 .formula-intro { margin: 0 0 18px; max-width: 34ch; font-size: clamp(21px, 2.4vw, 28px); line-height: 1.25; font-weight: 600; }
-.waffles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 900px; }
+.waffles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .waffle-card { position: relative; display: grid; gap: 12px; align-content: start; padding: 20px 22px 18px; border-radius: 22px; }
 .waffle-card.median { background: color-mix(in srgb, var(--ink-blue) 9%, var(--stock)); }
 .waffle-card.max { background: color-mix(in srgb, var(--ink-pink) 18%, var(--stock)); }
@@ -358,48 +379,49 @@ em.pink { color: var(--ink-pink) !important; }
 .yr.now span { color: var(--ink-black); font-weight: 700; }
 .yr.covid::after { content: "covid"; position: absolute; top: -16px; left: 50%; translate: -50% 0; font-size: 10px; color: var(--ink-soft); }
 
-/* ---------- Verdict board ---------- */
-.board { display: grid; gap: 28px; margin-top: 18px; }
-.claim { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px; align-items: center; padding-top: 18px; border-top: 3px solid var(--ink-black); }
-.claim-head h3 { margin: 0; font-size: 26px; font-weight: 800; font-stretch: 80%; line-height: 1; }
-.claim-head p { margin: 6px 0 0; color: var(--ink-soft); font-size: 16px; }
-.stamps { display: flex; flex-wrap: wrap; gap: 10px; padding-right: 10px; }
+/* ---------- Verdict: matrix + evidence, one screen ---------- */
+.verdict h2 { max-width: none; }
+.fair-line { display: flex; gap: 12px; align-items: center; max-width: 70ch; font-size: 17px; }
+.fair-rings { width: 34px; height: 34px; flex: none; color: var(--ink-blue); }
+.verdict-body { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; margin-top: 18px; }
+.matrix { display: grid; grid-template-columns: minmax(120px, 1.5fr) repeat(var(--cities), minmax(0, 1fr)); gap: 6px; align-items: center; }
+.corner { font-size: 13px; font-weight: 700; color: var(--ink-soft); align-self: end; }
+.city-head { font-size: 13px; font-weight: 700; font-stretch: 80%; text-align: center; align-self: end; padding-bottom: 4px; border-bottom: 2px solid var(--ink-black); }
+.claim-label { font-size: 17px; font-weight: 800; font-stretch: 80%; line-height: 1.05; padding-right: 6px; }
+.cell { height: 44px; display: grid; place-items: center; }
+.cell.empty { color: var(--rule); font-size: 22px; }
 .stamp {
   --ink: var(--ink-soft);
-  display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
-  padding: 6px 12px 7px; cursor: pointer; background: transparent;
-  border: 2.5px solid var(--ink); border-radius: 8px; outline: 1.5px solid var(--ink); outline-offset: 2px;
-  color: var(--ink); font-family: var(--display); text-transform: uppercase; letter-spacing: .04em;
-  rotate: var(--tilt); -webkit-mask-image: var(--grain); mask-image: var(--grain); -webkit-mask-size: 160px; mask-size: 160px;
-  opacity: 0; scale: 1.6;
-  transition: opacity .25s var(--ease-out) var(--delay), scale .45s cubic-bezier(.3, 1.6, .5, 1) var(--delay), background .2s;
+  padding: 0 4px; cursor: pointer; background: transparent;
+  border: 2.5px solid var(--ink); border-radius: 7px;
+  color: var(--ink); font: 800 12px var(--display); font-stretch: 80%; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
+  -webkit-mask-image: var(--grain); mask-image: var(--grain); -webkit-mask-size: 160px; mask-size: 160px;
 }
-.board.stamped .stamp { opacity: 1; scale: 1; }
-.stamp span { font-size: 11px; font-weight: 600; }
-.stamp b { font-size: 16px; font-weight: 800; font-stretch: 80%; }
+.matrix .stamp { width: 100%; letter-spacing: 0; font-size: 11px; rotate: var(--tilt); opacity: 0; scale: 1.6; transition: opacity .25s var(--ease-out) var(--delay), scale .45s cubic-bezier(.3, 1.6, .5, 1) var(--delay), background .2s; }
+.matrix.stamped .stamp { opacity: 1; scale: 1; }
 .stamp.holds { --ink: var(--ink-green); }
 .stamp.centre { --ink: var(--ink-blue); }
 .stamp.opposite { --ink: var(--ink-pink); }
-.stamp.selected { background: color-mix(in srgb, var(--ink) 16%, var(--stock)); }
-.stamp:focus-visible { outline: 3px solid var(--ink-blue); }
-.evidence { margin-top: 36px; padding: 24px; border-radius: 24px; background: color-mix(in srgb, var(--ink-green) 10%, var(--stock)); }
-.evidence h3 { margin: 0; font-size: 28px; font-weight: 800; font-stretch: 80%; line-height: 1.05; }
-.evidence .definition { margin: 6px 0 14px; color: var(--ink-soft); }
-.views { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 10px; }
-.view { display: grid; gap: 10px; align-content: start; }
-.view-head { display: flex; align-items: center; gap: 10px; font-size: 20px; font-stretch: 85%; }
-.view-head .rings { width: 30px; height: 30px; color: var(--ink-blue); flex: none; }
-.view-head .rings svg { width: 100%; height: 100%; display: block; }
-.view-note { margin: 0 0 4px; color: var(--ink-soft); font-size: 15px; line-height: 1.4; min-height: 2.8em; }
-.bar { display: grid; grid-template-columns: minmax(0, 1fr) 54px; grid-template-rows: auto auto; column-gap: 12px; row-gap: 4px; align-items: center; }
-.bar-label { grid-column: 1 / -1; font-size: 15px; }
-.track { height: 30px; border-radius: 15px; background: color-mix(in srgb, var(--ink-blue) 10%, var(--stock)); overflow: hidden; }
-.track i { display: block; height: 100%; width: 0; border-radius: 15px; background: var(--ink-green); -webkit-mask-image: var(--grain); mask-image: var(--grain); -webkit-mask-size: 160px; mask-size: 160px; }
+.matrix .stamp:hover { background: color-mix(in srgb, var(--ink) 12%, var(--stock)); }
+.matrix .stamp.selected { background: color-mix(in srgb, var(--ink) 22%, var(--stock)); outline: 2px solid var(--ink-black); outline-offset: 3px; -webkit-mask-image: none; mask-image: none; }
+.matrix-key { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--ink-soft); }
+.matrix-key .stamp { display: inline-block; padding: 1px 6px; margin-right: 4px; cursor: default; font-size: 11px; }
+.evidence { padding: 20px 22px 22px; border-radius: 22px; background: color-mix(in srgb, var(--ink-green) 10%, var(--stock)); }
+.evidence-city { margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
+.evidence h3 { margin: 4px 0 0; font-size: 26px; font-weight: 800; font-stretch: 80%; line-height: 1.05; }
+.evidence-stamp { margin: 10px 0 14px; font-size: 16px; font-weight: 600; }
+.evidence-stamp.holds { color: #00744a; }
+.evidence-stamp.centre { color: var(--ink-blue); }
+.evidence-stamp.opposite { color: #b3006b; }
+.view-note { margin: 0 0 8px; color: var(--ink-soft); font-size: 14px; }
+.bars { display: grid; gap: 10px; }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) 48px; grid-template-rows: auto auto; column-gap: 10px; row-gap: 3px; align-items: center; }
+.bar-label { grid-column: 1 / -1; font-size: 14px; }
+.track { height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--ink-blue) 10%, var(--stock)); overflow: hidden; }
+.track i { display: block; height: 100%; width: 0; border-radius: 13px; background: var(--ink-green); -webkit-mask-image: var(--grain); mask-image: var(--grain); -webkit-mask-size: 160px; mask-size: 160px; }
 .bar.low .track i { background: color-mix(in srgb, var(--ink-green) 55%, var(--stock)); }
 .bar-value { font-size: 20px; font-weight: 800; font-stretch: 80%; }
-.verdict-note { margin: 16px 0 0; font-size: 18px; font-weight: 600; }
-.verdict-note.holds { color: #00744a; }
-.verdict-note.opposite { color: #b3006b; }
+.whole-city { margin: 14px 0 0; font-size: 13px; color: var(--ink-soft); }
 
 /* ---------- Game ---------- */
 .game-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 8px 0 16px; }
@@ -448,8 +470,6 @@ em.pink { color: var(--ink-pink) !important; }
 .pill.fallback { white-space: normal; text-align: left; font-weight: 400; }
 
 @media (max-width: 860px) {
-  .claim { grid-template-columns: 1fr; }
-  .views { grid-template-columns: 1fr; }
   .duel { grid-template-columns: 1fr 1fr; }
   .versus { display: none; }
   .piles { gap: 14px; }
@@ -464,7 +484,7 @@ em.pink { color: var(--ink-pink) !important; }
   .game-insight { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stamp { transition: none; }
+  .matrix .stamp { transition: none; }
   .stamp-won { animation: none; }
 }
 
@@ -477,7 +497,6 @@ em.pink { color: var(--ink-pink) !important; }
 }
 .byline svg { width: 12px; height: 12px; }
 .byline:hover { rotate: -1deg; background: var(--ink-pink); color: var(--ink-black); }
-.sources a { color: inherit; text-underline-offset: 3px; }
 
 /* ---------- Max vs median ---------- */
 .waffle-tag { justify-self: start; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; padding: 3px 9px; rotate: -2deg; }
@@ -520,10 +539,6 @@ em.pink { color: var(--ink-pink) !important; }
 .chapters a.read i { background: color-mix(in srgb, var(--ink-green) 35%, var(--stock)); }
 .chapters a.current i { background: var(--ink-black); color: var(--stock); scale: 1.15; }
 
-/* The fair-fight note above the verdict board */
-.fair { display: flex; gap: 16px; align-items: flex-start; max-width: 760px; margin: 4px 0 22px; padding: 16px 20px; border-radius: 20px; background: color-mix(in srgb, var(--ink-blue) 9%, var(--stock)); }
-.fair-rings { width: 44px; height: 44px; flex: none; color: var(--ink-blue); }
-.fair p { margin: 0; font-size: 18px; line-height: 1.4; }
 
 /* Quiz: the ring that marks where the neighbourhood sits */
 .duel-ring { mix-blend-mode: multiply; transform-box: fill-box; transform-origin: center; }
@@ -531,6 +546,16 @@ em.pink { color: var(--ink-pink) !important; }
 @keyframes ring { from { scale: .6; opacity: 1; } to { scale: 1.5; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .duel-ring.pulse { animation: none; } }
 @media (max-width: 860px) { .keys-hint { display: none; } }
+@media (max-width: 860px) {
+  /* Phone verdict: city names stand up, stamps shrink to coloured seals (the key names them). */
+  .verdict-body { grid-template-columns: 1fr; }
+  .matrix { grid-template-columns: 92px repeat(var(--cities), minmax(0, 1fr)); gap: 3px; }
+  .city-head { writing-mode: vertical-rl; rotate: 180deg; text-align: left; border-bottom: 0; padding: 0 0 4px; height: 76px; justify-self: center; }
+  .claim-label { font-size: 13px; }
+  .cell { height: 34px; }
+  .matrix .stamp { font-size: 0; padding: 0; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 25%, var(--stock)); }
+  .matrix .stamp.selected { background: var(--ink); }
+}
 
 </style>
 </head>
@@ -606,13 +631,15 @@ em.pink { color: var(--ink-pink) !important; }
   <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
     <p class="chapter" data-label="Who moved in"><span>04</span> Who moved in</p>
     <h2 id="verdict-title">So, <em>who moved in?</em></h2>
-    <div class="fair">
-      <svg class="fair-rings" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>
-      <p><b>A fair fight.</b> Matcha bars, expats and tourist flats all pile up in the city centre, so they would look linked even if they weren't. Every verdict below compares <b>centre with centre and outskirts with outskirts</b>.</p>
+    <p class="caption fair-line"><svg class="fair-rings" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>
+      <span>Everything crowds the city centre, so every verdict compares <b>centre with centre, outskirts with outskirts</b>. Tap a stamp for the numbers.</span></p>
+    <div class="verdict-body">
+      <div class="matrix-wrap">
+        <div class="matrix" id="board" role="grid" aria-label="Verdicts by claim and city"></div>
+        <ul class="matrix-key" id="verdict-key"></ul>
+      </div>
+      <div class="evidence" id="evidence" aria-live="polite"></div>
     </div>
-    <p class="caption">Each stamp is one city. Tap it to see the numbers.</p>
-    <div class="board" id="board" role="grid"></div>
-    <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
 
   <section class="spread" id="bcn-section" aria-labelledby="bcn-title">
@@ -635,15 +662,30 @@ em.pink { color: var(--ink-pink) !important; }
   <footer class="colophon" id="colophon" aria-labelledby="colophon-title">
     <p class="chapter" data-label="How it's made"><span>07</span> How it’s made</p>
     <h2 id="colophon-title">How we brewed it</h2>
-    <ol class="steps">
-      <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026. Chains count as neither trend nor traditional.</li>
-      <li><b>Score.</b> Matcha Index = trend places ÷ (trend + traditional), for every neighbourhood with 30 or more places.</li>
-      <li><b>People.</b> Residents by nationality from the city registers of Barcelona, Madrid and Berlin, and the 2023 French census for Paris.</li>
-      <li><b>Tourist flats.</b> Entire-home Airbnbs per km², Inside Airbnb, September 2026 (per 100 homes in Mexico City).</li>
-      <li><b>Centre vs centre.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares central areas with central ones and outer with outer (Spearman partial correlation on distance to the centre, p < 0.05).</li>
+    <ol class="recipe">
+      <li><span>1</span><b>Collect</b><p>Every shop, bar and studio on Overture Maps, November 2026: <strong id="recipe-places"></strong> places.</p></li>
+      <li><span>2</span><b>Sort</b><p>Trend (specialty coffee, matcha, yoga, brunch…) or traditional (bars, bakeries, markets…). Chains count as neither.</p></li>
+      <li><span>3</span><b>Score</b><p>Matcha Index = trend ÷ (trend + traditional), for every area with 30 or more places.</p></li>
+      <li><span>4</span><b>Compare</b><p>Against residents and tourist flats, centre with centre: Spearman partial correlation on distance to the centre, p &lt; 0.05.</p></li>
     </ol>
-    <p class="caveat" id="caveat"></p>
-    <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data · Made by <a href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">Renzo Rico</a></p>
+    <div class="colophon-grid">
+      <div class="coverage">
+        <h3>What each city has</h3>
+        <div class="coverage-table" id="coverage" role="table" aria-label="Data available per city"></div>
+      </div>
+      <div class="limits">
+        <h3>What it can’t tell you</h3>
+        <ul>
+          <li><b>Links, not causes.</b> It shows where trend shops, residents and tourist flats meet, not who brought whom.</li>
+          <li><b>One snapshot.</b> Places are from 2026. Airbnbs are today’s listings, so flats that closed earlier are missing.</li>
+          <li><b>Small areas are left out.</b> Fewer than 30 places is too few to score; those are hatched on the maps.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="credits">
+      <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data</p>
+      <a class="made" href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">Made by Renzo Rico<span class="sr-only"> (LinkedIn, opens in a new tab)</span></a>
+    </div>
   </footer>
 </main>
 <nav class="chapters" id="chapters" aria-label="Sections"></nav>
@@ -687,7 +729,6 @@ const levelOf = value => d3.bisectRight(BIN_EDGES, value);
 const fold = text => (text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const reliableAreas = key => DATA[key].geo.features.filter(f => f.properties.reliable && f.properties.name);
 const ranked = key => reliableAreas(key).slice().sort((a, b) => b.properties.index - a.properties.index);
-const listJoin = items => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /* ---------- Inks: halftone patterns shared by every map ---------- */
 function buildInks() {
@@ -913,7 +954,11 @@ function drawSorter() {
   const width = root.clientWidth, narrow = width < NARROW;
   const radius = narrow ? 2.6 : 3.3, gap = narrow ? 7 : SORTER_GAP;
   const trendDots = Math.round(SORTER_DOTS * totalTrend() / totalPlaces());
-  const columns = Math.floor((width / 2 - gap * 2) / gap);
+  // Each pile spans exactly the text column under it (same gap as .piles), edge to edge.
+  const columnGap = parseFloat(getComputedStyle(document.querySelector(".piles")).columnGap) || 0;
+  const pileWidth = (width - columnGap) / 2;
+  const columns = Math.floor((pileWidth - radius * 2) / gap) + 1;
+  const step = (pileWidth - radius * 2) / (columns - 1);
   const rows = Math.ceil((SORTER_DOTS - trendDots) / columns);
   const height = rows * gap + gap * 2;
   root.style.height = `${height}px`;
@@ -925,7 +970,7 @@ function drawSorter() {
   dots.forEach(dot => {
     const slot = dot.trend ? trendSlot++ : tradSlot++;
     const column = slot % columns, row = Math.floor(slot / columns);
-    dot.x1 = (dot.trend ? gap : width / 2 + gap) + column * gap;
+    dot.x1 = (dot.trend ? 0 : pileWidth + columnGap) + radius + column * step;
     dot.y1 = height - gap - row * gap;
   });
   const marks = svg.append("g").style("mix-blend-mode", "multiply").selectAll("circle").data(d3.shuffle(dots.slice(), random)).join("circle")
@@ -945,7 +990,6 @@ function drawSorter() {
 
 /** The index, said with squares: 10 places in the median neighbourhood and in the most
  * matcha one, then every neighbourhood as one dot in a swarm so the two can be told apart. */
-const SWARM_PAD = 14; // px around the swarm for the end dots and labels
 const SWARM_LABEL_ROOM = 40; // px above the swarm for the median and max tags
 function dodge(items, position, radius) {
   // Beeswarm: each dot (in x order) takes the free spot closest to the middle line.
@@ -1010,7 +1054,8 @@ function drawFormula() {
   root.append(swarm);
   const width = swarm.clientWidth, narrow = width < NARROW;
   const radius = narrow ? 2.4 : 4;
-  const x = d3.scaleLinear().domain([0, Math.ceil(leader.value * 10) / 10]).range([SWARM_PAD, width - SWARM_PAD]);
+  // Dots run edge to edge: 0% on the text's left edge, the max on the right edge.
+  const x = d3.scaleLinear().domain([0, leader.value]).range([radius, width - radius]);
   const dots = dodge(scored, s => x(s.value), radius + 0.4);
   const spread = d3.max(dots, d => Math.abs(d.cy)) + radius;
   const middle = SWARM_LABEL_ROOM + spread, axisY = middle + spread + 8;
@@ -1018,7 +1063,9 @@ function drawFormula() {
   const svg = d3.select(swarm).append("svg").attr("width", width).attr("height", height)
     .attr("role", "img").attr("aria-label", `All ${scored.length} neighbourhoods by Matcha Index: median ${pct(median)}, maximum ${pct(leader.value)}.`);
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${axisY})`)
-    .call(d3.axisBottom(x).ticks(narrow ? 4 : 8).tickFormat(d3.format(".0%")).tickSize(0)).call(g => g.select(".domain").remove());
+    .call(d3.axisBottom(x).tickValues(d3.range(0, leader.value, narrow ? 0.1 : 0.05)).tickFormat(d3.format(".0%")).tickSize(0))
+    .call(g => g.select(".domain").remove())
+    .call(g => g.select(".tick text").attr("text-anchor", "start").attr("dx", -radius));
   const medianLine = svg.append("line").attr("x1", x(median)).attr("x2", x(median)).attr("y1", SWARM_LABEL_ROOM - 6).attr("y2", axisY - 4)
     .attr("stroke", INK.blue).attr("stroke-width", 3).attr("stroke-linecap", "round");
   const medianTag = svg.append("text").attr("class", "swarm-tag median").attr("x", x(median)).attr("y", SWARM_LABEL_ROOM - 14)
@@ -1034,7 +1081,7 @@ function drawFormula() {
     .on("pointerleave", function () { d3.select(this).attr("r", radius); hideTip(); })
     .on("click", (_, d) => openCity(d.key, d.feature));
   const maxDot = dots.find(d => d.feature === leader.feature);
-  const maxTag = svg.append("text").attr("class", "swarm-tag max").attr("x", Math.min(maxDot.cx, width - SWARM_PAD)).attr("y", SWARM_LABEL_ROOM - 14)
+  const maxTag = svg.append("text").attr("class", "swarm-tag max").attr("x", maxDot.cx).attr("y", SWARM_LABEL_ROOM - 14)
     .attr("text-anchor", "end").text(`max ${pct(leader.value)}`);
   const maxLeader = svg.append("line").attr("x1", maxDot.cx).attr("x2", maxDot.cx).attr("y1", SWARM_LABEL_ROOM - 6).attr("y2", middle + maxDot.cy - radius - 3)
     .attr("stroke", INK.pink).attr("stroke-width", 2).attr("stroke-dasharray", "3 3");
@@ -1404,60 +1451,48 @@ function stopTimeline() {
   document.getElementById("timeline-play").textContent = "Play";
 }
 
-/* ---------- Verdict board ---------- */
+/* ---------- Verdict: claims down, cities across, one stamp per cell ---------- */
 const CLAIMS = [
-  { id: "airbnb", claim: "Matcha follows the tourist flats", question: "does matcha follow the tourist flats?", most: "the most tourist flats", least: "the fewest" },
-  { id: "expat", claim: "Matcha follows wealthy expats", question: "does matcha follow wealthy expats?", most: "the most expats", least: "the fewest" },
-  { id: "foreign", claim: "Matcha follows foreigners in general", question: "does matcha follow foreigners in general?", most: "the most foreign residents", least: "the fewest" },
-  { id: "south", claim: "Matcha follows immigrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
+  { id: "airbnb", label: "Tourist flats", question: "does matcha follow the tourist flats?", most: "the most tourist flats", least: "the fewest" },
+  { id: "expat", label: "Wealthy expats", question: "does matcha follow wealthy expats?", most: "the most expats", least: "the fewest" },
+  { id: "foreign", label: "Foreigners overall", question: "does matcha follow foreigners in general?", most: "the most foreign residents", least: "the fewest" },
+  { id: "south", label: "Migrants from poorer countries", question: "does matcha follow immigrants from poorer countries?", most: "the most of them", least: "the fewest" },
 ];
 const STAMPS = {
-  holds: { word: "True", note: "It holds even comparing centre with centre and outskirts with outskirts." },
-  centre: { word: "Just the centre", note: "Both simply crowd the centre. Compare centre with centre and the link disappears." },
-  opposite: { word: "The opposite", note: "Comparing centre with centre, more of them means less matcha." },
-  none: { word: "No link", note: "No clear difference, in the centre or outside it." },
+  holds: { word: "True", key: "holds centre vs centre", note: "It holds even comparing centre with centre and outskirts with outskirts." },
+  centre: { word: "Centre", key: "only because both crowd the centre", note: "Both simply crowd the centre. Compare centre with centre and the link disappears." },
+  opposite: { word: "Opposite", key: "more of them, less matcha", note: "Comparing centre with centre, more of them means less matcha." },
+  none: { word: "No link", key: "no clear difference", note: "No clear difference, in the centre or outside it." },
 };
-const VERDICT_ORDER = ["holds", "centre", "none", "opposite"];
-let evidence = { key: "bcn", claim: "expat" };
-function claimSummary(claim, results) {
-  const by = verdict => results.filter(r => r.test.verdict === verdict).map(r => DATA[r.key].name);
-  const holds = by("holds"), opposite = by("opposite");
-  if (holds.length && !opposite.length) return `True in ${holds.length} of ${results.length} cities.`;
-  if (holds.length) return `True in ${listJoin(holds)}. The opposite in ${listJoin(opposite)}.`;
-  if (opposite.length) return `The opposite in ${listJoin(opposite)}.`;
-  return "No city shows it once the centre is taken out.";
-}
+const VERDICT_ORDER = ["holds", "centre", "opposite", "none"];
+const CITY_SHORT = { cdmx: "CDMX" };
+let evidence = { key: "madrid", claim: "airbnb" };
 function drawBoard() {
-  const board = d3.select("#board");
+  const board = d3.select("#board").style("--cities", CITY_KEYS.length);
   board.selectAll("*").remove();
+  board.append("div").attr("class", "corner").attr("role", "columnheader").text("Matcha follows…");
+  CITY_KEYS.forEach(key => board.append("div").attr("class", "city-head").attr("role", "columnheader")
+    .attr("title", DATA[key].name).text(CITY_SHORT[key] || DATA[key].name));
   CLAIMS.forEach(claim => {
-    const results = CITY_KEYS.filter(key => DATA[key].tests?.[claim.id])
-      .map(key => ({ key, test: DATA[key].tests[claim.id] }))
-      .sort((a, b) => VERDICT_ORDER.indexOf(a.test.verdict) - VERDICT_ORDER.indexOf(b.test.verdict));
-    const row = board.append("div").attr("class", "claim").attr("role", "row");
-    const head = row.append("div").attr("class", "claim-head");
-    head.append("h3").text(claim.claim);
-    head.append("p").text(claimSummary(claim, results));
-    const stamps = row.append("div").attr("class", "stamps");
-    results.forEach((result, i) => {
-      stamps.append("button").attr("type", "button").attr("role", "gridcell")
-        .attr("class", `stamp ${result.test.verdict}`).attr("data-key", result.key).attr("data-claim", claim.id)
-        .style("--tilt", `${[-4, 3, -2, 5, -3, 2, -5][i % 7]}deg`)
-        .style("--delay", `${i * 90}ms`)
-        .html(`<span>${DATA[result.key].name}</span><b>${STAMPS[result.test.verdict].word}</b>`)
-        .on("click", () => { evidence = { ...evidence, key: result.key, claim: claim.id }; drawEvidence(); });
+    board.append("div").attr("class", "claim-label").attr("role", "rowheader").text(claim.label);
+    CITY_KEYS.forEach((key, i) => {
+      const test = DATA[key].tests?.[claim.id];
+      if (!test) { board.append("div").attr("class", "cell empty").attr("role", "gridcell").attr("title", "No data for this city").text("·"); return; }
+      board.append("button").attr("type", "button").attr("role", "gridcell")
+        .attr("class", `cell stamp ${test.verdict}`).attr("data-key", key).attr("data-claim", claim.id)
+        .attr("aria-label", `${DATA[key].name}, ${claim.label}: ${STAMPS[test.verdict].word}`)
+        .style("--tilt", `${[-4, 3, -2, 5, -3, 2, -5, 4][i % 8]}deg`)
+        .style("--delay", `${(CLAIMS.indexOf(claim) * CITY_KEYS.length + i) * 20}ms`)
+        .text(STAMPS[test.verdict].word)
+        .on("click", () => { evidence = { key, claim: claim.id }; drawEvidence(); });
     });
   });
+  d3.select("#verdict-key").selectAll("li").data(VERDICT_ORDER).join("li")
+    .html(v => `<span class="stamp ${v}">${STAMPS[v].word}</span> ${STAMPS[v].key}`);
   const root = document.getElementById("board");
   if (REDUCED) root.classList.add("stamped"); else onView(root, () => root.classList.add("stamped"));
   drawEvidence();
 }
-/** Rings glyph: the city split into an inner and an outer band. */
-const RINGS_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>`;
-const EVIDENCE_VIEWS = [
-  { view: "overall", title: "Whole city", note: "The quarter of neighbourhoods with the most against the quarter with the fewest." },
-  { view: "same_distance", title: "Centre vs centre", note: "The same split, made separately among central, middle and outer neighbourhoods, then averaged: the fair fight." },
-];
 function drawEvidence() {
   const claim = CLAIMS.find(c => c.id === evidence.claim);
   const test = DATA[evidence.key].tests[evidence.claim];
@@ -1465,39 +1500,33 @@ function drawEvidence() {
     return this.dataset.key === evidence.key && this.dataset.claim === evidence.claim;
   });
   const root = d3.select("#evidence");
-  if (root.select(".views").empty()) {
+  if (root.select(".bars").empty()) {
     root.html("");
+    root.append("p").attr("class", "evidence-city");
     root.append("h3");
-    root.append("p").attr("class", "definition");
-    const views = root.append("div").attr("class", "views");
-    EVIDENCE_VIEWS.forEach(({ view, title, note }) => {
-      const block = views.append("div").attr("class", `view ${view}`);
-      const head = block.append("div").attr("class", "view-head");
-      if (view === "same_distance") head.append("span").attr("class", "rings").html(RINGS_SVG);
-      head.append("b").text(title);
-      block.append("p").attr("class", "view-note").text(note);
-      ["high", "low"].forEach(side => {
-        const bar = block.append("div").attr("class", `bar ${side}`);
-        bar.append("span").attr("class", "bar-label");
-        bar.append("div").attr("class", "track").append("i");
-        bar.append("b").attr("class", "bar-value");
-      });
+    root.append("p").attr("class", "evidence-stamp");
+    root.append("p").attr("class", "view-note").text("Centre vs centre: the gap left once central areas are compared only with central ones.");
+    const bars = root.append("div").attr("class", "bars");
+    ["high", "low"].forEach(side => {
+      const bar = bars.append("div").attr("class", `bar ${side}`);
+      bar.append("span").attr("class", "bar-label");
+      bar.append("div").attr("class", "track").append("i");
+      bar.append("b").attr("class", "bar-value");
     });
-    root.append("p").attr("class", "verdict-note");
+    root.append("p").attr("class", "whole-city");
   }
-  root.select("h3").text(`${DATA[evidence.key].name}: ${claim.question}`);
-  root.select(".definition").text(test.definition ? `Here that means ${test.definition}. ${test.n} neighbourhoods.` : `${test.n} neighbourhoods compared.`);
-  const scale = Math.max(test.overall.high, test.overall.low, test.same_distance.high, test.same_distance.low, 0.3);
-  EVIDENCE_VIEWS.forEach(({ view }) => {
-    const values = test[view];
-    [["high", `With ${claim.most}`], ["low", `With ${claim.least}`]].forEach(([side, label]) => {
-      const bar = root.select(`.view.${view} .bar.${side}`);
-      bar.select(".bar-label").text(label);
-      bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
-      bar.select(".bar-value").text(pct(values[side]));
-    });
+  root.select(".evidence-city").text(DATA[evidence.key].name);
+  root.select("h3").text(claim.question.charAt(0).toUpperCase() + claim.question.slice(1));
+  root.select(".evidence-stamp").attr("class", `evidence-stamp ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
+  const values = test.same_distance;
+  const scale = Math.max(values.high, values.low, test.overall.high, test.overall.low, 0.3);
+  [["high", `Areas with ${claim.most}`], ["low", `Areas with ${claim.least}`]].forEach(([side, label]) => {
+    const bar = root.select(`.bar.${side}`);
+    bar.select(".bar-label").text(label);
+    bar.select(".track i").transition().duration(REDUCED ? 0 : MOTION_MS * 1.4).ease(EASE).style("width", `${values[side] / scale * 100}%`);
+    bar.select(".bar-value").text(pct(values[side]));
   });
-  root.select(".verdict-note").attr("class", `verdict-note ${test.verdict}`).text(`${STAMPS[test.verdict].word}. ${STAMPS[test.verdict].note}`);
+  root.select(".whole-city").text(`Whole city, before the fair fight: ${pct(test.overall.high)} vs ${pct(test.overall.low)} matcha. ${test.n} neighbourhoods${test.definition ? `; here “${claim.label.toLowerCase()}” means ${test.definition}` : ""}.`);
 }
 
 /* ---------- Barcelona: three maps of the same barris, side by side ---------- */
@@ -1797,13 +1826,28 @@ function setupGameKeys() {
   });
 }
 
-/* ---------- Colophon ---------- */
-function writeCaveat() {
-  const cities = CITY_KEYS.map(k => `${DATA[k].name} ${DATA[k].n_reliable}`).join(", ");
-  document.getElementById("caveat").textContent =
-    "These are links between neighbourhoods: they show where trend shops, residents and tourist flats meet, not which one brings the other. " +
-    "Nationality detail exists for Barcelona (Global North vs the rest) and Berlin (EU vs non-EU); Madrid and Paris publish foreign vs national only; Lisbon, Bogotá and Mexico City have tourist flats only, Medellín neither. " +
-    `Neighbourhoods scored: ${cities}.`;
+/* ---------- Colophon: what data each city has ---------- */
+const COVERAGE_COLUMNS = [
+  { label: "Areas scored", value: key => `${DATA[key].n_reliable} ${DATA[key].unit.endsWith("cell") ? "grid cells" : `${DATA[key].unit}s`}` },
+  { label: "Tourist flats", value: key => Boolean(DATA[key].tests?.airbnb) },
+  { label: "Foreign residents", value: key => Boolean(DATA[key].tests?.foreign) },
+  { label: "By origin", value: key => Boolean(DATA[key].tests?.expat || DATA[key].tests?.south) },
+];
+function drawCoverage() {
+  document.getElementById("recipe-places").textContent = fmt(totalPlaces());
+  const table = d3.select("#coverage").style("--columns", COVERAGE_COLUMNS.length);
+  table.selectAll("*").remove();
+  table.append("span").attr("class", "cov-head").attr("role", "columnheader").text("City");
+  COVERAGE_COLUMNS.forEach(column => table.append("span").attr("class", "cov-head").attr("role", "columnheader").text(column.label));
+  CITY_KEYS.forEach(key => {
+    table.append("span").attr("class", "cov-city").attr("role", "rowheader").text(DATA[key].name);
+    COVERAGE_COLUMNS.forEach(column => {
+      const value = column.value(key);
+      const cell = table.append("span").attr("role", "cell");
+      if (typeof value === "string") cell.attr("class", "cov-n").text(value);
+      else cell.attr("class", `cov-mark ${value ? "yes" : "no"}`).attr("aria-label", value ? "yes" : "no").text(value ? "✓" : "–");
+    });
+  });
 }
 
 /* ---------- Chapters: side index of the sections, current one highlighted ---------- */
@@ -1879,7 +1923,7 @@ drawBoard();
 drawBcn();
 startGame();
 setupGameKeys();
-writeCaveat();
+drawCoverage();
 setupChapters();
 let resizeTimer = null;
 let lastWidth = window.innerWidth;

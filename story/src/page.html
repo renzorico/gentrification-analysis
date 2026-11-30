@@ -84,13 +84,15 @@
   <section class="spread verdict" id="verdict" aria-labelledby="verdict-title">
     <p class="chapter" data-label="Who moved in"><span>04</span> Who moved in</p>
     <h2 id="verdict-title">So, <em>who moved in?</em></h2>
-    <div class="fair">
-      <svg class="fair-rings" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>
-      <p><b>A fair fight.</b> Matcha bars, expats and tourist flats all pile up in the city centre, so they would look linked even if they weren't. Every verdict below compares <b>centre with centre and outskirts with outskirts</b>.</p>
+    <p class="caption fair-line"><svg class="fair-rings" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>
+      <span>Everything crowds the city centre, so every verdict compares <b>centre with centre, outskirts with outskirts</b>. Tap a stamp for the numbers.</span></p>
+    <div class="verdict-body">
+      <div class="matrix-wrap">
+        <div class="matrix" id="board" role="grid" aria-label="Verdicts by claim and city"></div>
+        <ul class="matrix-key" id="verdict-key"></ul>
+      </div>
+      <div class="evidence" id="evidence" aria-live="polite"></div>
     </div>
-    <p class="caption">Each stamp is one city. Tap it to see the numbers.</p>
-    <div class="board" id="board" role="grid"></div>
-    <div class="evidence" id="evidence" aria-live="polite"></div>
   </section>
 
   <section class="spread" id="bcn-section" aria-labelledby="bcn-title">
@@ -113,15 +115,30 @@
   <footer class="colophon" id="colophon" aria-labelledby="colophon-title">
     <p class="chapter" data-label="How it's made"><span>07</span> How it’s made</p>
     <h2 id="colophon-title">How we brewed it</h2>
-    <ol class="steps">
-      <li><b>Places.</b> Every shop, bar and studio in Overture Maps, November 2026. Chains count as neither trend nor traditional.</li>
-      <li><b>Score.</b> Matcha Index = trend places ÷ (trend + traditional), for every neighbourhood with 30 or more places.</li>
-      <li><b>People.</b> Residents by nationality from the city registers of Barcelona, Madrid and Berlin, and the 2023 French census for Paris.</li>
-      <li><b>Tourist flats.</b> Entire-home Airbnbs per km², Inside Airbnb, September 2026 (per 100 homes in Mexico City).</li>
-      <li><b>Centre vs centre.</b> Trend shops, expats and Airbnbs all crowd the centre. Every verdict compares central areas with central ones and outer with outer (Spearman partial correlation on distance to the centre, p < 0.05).</li>
+    <ol class="recipe">
+      <li><span>1</span><b>Collect</b><p>Every shop, bar and studio on Overture Maps, November 2026: <strong id="recipe-places"></strong> places.</p></li>
+      <li><span>2</span><b>Sort</b><p>Trend (specialty coffee, matcha, yoga, brunch…) or traditional (bars, bakeries, markets…). Chains count as neither.</p></li>
+      <li><span>3</span><b>Score</b><p>Matcha Index = trend ÷ (trend + traditional), for every area with 30 or more places.</p></li>
+      <li><span>4</span><b>Compare</b><p>Against residents and tourist flats, centre with centre: Spearman partial correlation on distance to the centre, p &lt; 0.05.</p></li>
     </ol>
-    <p class="caveat" id="caveat"></p>
-    <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data · Made by <a href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">Renzo Rico</a></p>
+    <div class="colophon-grid">
+      <div class="coverage">
+        <h3>What each city has</h3>
+        <div class="coverage-table" id="coverage" role="table" aria-label="Data available per city"></div>
+      </div>
+      <div class="limits">
+        <h3>What it can’t tell you</h3>
+        <ul>
+          <li><b>Links, not causes.</b> It shows where trend shops, residents and tourist flats meet, not who brought whom.</li>
+          <li><b>One snapshot.</b> Places are from 2026. Airbnbs are today’s listings, so flats that closed earlier are missing.</li>
+          <li><b>Small areas are left out.</b> Fewer than 30 places is too few to score; those are hatched on the maps.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="credits">
+      <p class="sources">Overture Maps 2026-11-18 · Inside Airbnb, Sept 2026 · Open Data BCN · Ayuntamiento de Madrid, Padrón · Berlin MSS 2025 · INSEE RP 2023 · INEGI Censo 2020 · Paris Data</p>
+      <a class="made" href="https://www.linkedin.com/in/renzorico" target="_blank" rel="noopener">Made by Renzo Rico<span class="sr-only"> (LinkedIn, opens in a new tab)</span></a>
+    </div>
   </footer>
 </main>
 <nav class="chapters" id="chapters" aria-label="Sections"></nav>
