@@ -33,17 +33,64 @@ CITY_CENTRES = {
     "lisbon": (-9.1393, 38.7139),  # Rossio
     "berlin": (13.3889, 52.5170),  # Unter den Linden / Friedrichstrasse
     "paris": (2.3470, 48.8589),  # Chatelet
+    "capetown": (18.4207, -33.9249),  # Greenmarket Square, City Bowl
 }
 
 
 def load_areas(city: str) -> gpd.GeoDataFrame:
     raw = pd.read_parquet(RAW_DIR / city / "areas.parquet")
     columns = ["id", "name"] + (["group"] if "group" in raw else [])
-    return gpd.GeoDataFrame(
+    areas = gpd.GeoDataFrame(
         raw[columns].rename(columns={"id": "area_id"}),
         geometry=shapely.from_wkb(raw["geometry_wkb"]),
         crs=WGS84,
     )
+    if (RAW_DIR / city / "suburbs.parquet").exists():
+        areas = name_by_suburb(city, areas)
+    return areas
+
+
+MIN_SUBURB_COVER = 0.5  # a ward inside a suburb it lost still borrows its name
+
+
+def name_by_suburb(city: str, areas: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Name numbered units ("Ward 54") after the suburb that matches them best ("Camps Bay").
+
+    Fit is overlap over union, so a big town that contains several wards does not name
+    whichever ward happens to come first. Each suburb names only its best ward; another
+    ward mostly inside it reads "Bellville (Ward 9)"; a ward with no suburb keeps its
+    number. The official name moves to `group`.
+    """
+    raw = pd.read_parquet(RAW_DIR / city / "suburbs.parquet")
+    suburbs = gpd.GeoDataFrame(
+        raw[["name"]], geometry=shapely.from_wkb(raw["geometry_wkb"]), crs=WGS84
+    ).dropna(subset=["name"])
+    metric_crs = areas.estimate_utm_crs()
+    metric_areas = areas[["area_id", "geometry"]].to_crs(metric_crs)
+    metric_suburbs = suburbs.rename(columns={"name": "suburb"}).to_crs(metric_crs)
+    metric_suburbs["suburb_km2"] = metric_suburbs.area
+    pieces = gpd.overlay(metric_areas, metric_suburbs, how="intersection", keep_geom_type=True)
+    ward_area = pieces["area_id"].map(metric_areas.set_index("area_id").area)
+    overlap = pieces.area
+    pieces["cover"] = overlap / ward_area
+    pieces["fit"] = overlap / (ward_area + pieces["suburb_km2"] - overlap)
+    pieces = pieces.sort_values("fit", ascending=False)
+
+    names: dict[str, str] = {}
+    used: set[str] = set()
+    for area_id, suburb in zip(pieces["area_id"], pieces["suburb"]):
+        if area_id not in names and suburb not in used:
+            names[area_id] = suburb
+            used.add(suburb)
+    best = pieces.sort_values("cover", ascending=False).drop_duplicates("area_id")
+    areas = areas.copy()
+    areas["group"] = areas["name"]
+    for area_id, suburb, cover in zip(best["area_id"], best["suburb"], best["cover"]):
+        if area_id not in names and cover >= MIN_SUBURB_COVER:
+            ward = areas.loc[areas["area_id"] == area_id, "group"].iloc[0]
+            names[area_id] = f"{suburb} ({ward})"
+    areas["name"] = areas["area_id"].map(names).fillna(areas["name"])
+    return areas
 
 
 def points_in_areas(

@@ -25,6 +25,7 @@ CITY_BBOXES: dict[str, tuple[float, float, float, float]] = {
     "lisbon": (-9.235, 38.69, -9.085, 38.80),
     "berlin": (13.08, 52.33, 13.77, 52.68),
     "paris": (2.224, 48.815, 2.47, 48.903),
+    "capetown": (18.30, -34.36, 19.01, -33.47),  # whole metro, the extent of its 116 wards
 }
 
 

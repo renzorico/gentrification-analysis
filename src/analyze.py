@@ -1,11 +1,11 @@
 """Correlate the Matcha Index with demographics per city, controlling for centrality.
 
-Usage: python src/analyze.py bcn|cdmx|medellin|bogota|madrid|lisbon|berlin|paris
+Usage: python src/analyze.py bcn|cdmx|medellin|bogota|madrid|lisbon|berlin|paris|capetown
 Outputs (committed, small): outputs/<city>_correlations.csv, <city>_map.png, <city>_scatter.png
 """
 
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import geopandas as gpd
@@ -165,6 +165,10 @@ CITIES |= {
     ),
     "paris": european_city("Paris", "quartier", "Chatelet", ("foreign_share",)),
 }
+# Same inputs as the European cities (official wards + Inside Airbnb), no resident data.
+CITIES["capetown"] = replace(
+    european_city("Cape Town", "ward", "Greenmarket Square"), table_file="capetown_areas.gpkg"
+)
 
 
 def partial_spearman(

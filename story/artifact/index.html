@@ -585,7 +585,7 @@ em.pink { color: var(--ink-pink) !important; }
     <p class="chapter" data-label="The question"><span>01</span> The question</p>
     <div class="quote">
       <h2 id="joke-title">When the corner bar becomes a matcha bar, <em>who moved in?</em></h2>
-      <p class="quote-sub">First we sorted <b id="joke-count"></b> shops, bars and studios in eight cities into two piles.</p>
+      <p class="quote-sub">First we sorted <b id="joke-count"></b> shops, bars and studios in nine cities into two piles.</p>
     </div>
     <div class="sorter" id="sorter" role="img" aria-label="Every place sorted into two piles: trend (green) and traditional (blue)."></div>
     <div class="piles">
@@ -596,8 +596,8 @@ em.pink { color: var(--ink-pink) !important; }
   </section>
 
   <section class="tour" id="map-section" aria-labelledby="tour-title">
-    <p class="chapter" data-label="Eight cities"><span>02</span> Eight cities</p>
-    <h2 id="tour-title">Eight cities, one question: <em>where is the matcha?</em></h2>
+    <p class="chapter" data-label="Nine cities"><span>02</span> Nine cities</p>
+    <h2 id="tour-title">Nine cities, one question: <em>where is the matcha?</em></h2>
     <div class="tour-body">
       <div class="tour-graphic">
         <div id="map" class="chart"></div>
@@ -1018,7 +1018,7 @@ function drawFormula() {
   root.append(cards);
   [
     { tag: "Median", kind: "median", label: "The typical neighbourhood", value: median, note: `half of all ${fmt(scored.length)} score less, half more` },
-    { tag: "Max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.value, note: "the most matcha neighbourhood of all eight cities" },
+    { tag: "Max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.value, note: "the most matcha neighbourhood of all nine cities" },
   ].forEach(row => {
     const card = document.createElement("div");
     card.className = `waffle-card ${row.kind}`;

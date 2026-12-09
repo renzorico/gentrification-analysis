@@ -42,6 +42,7 @@ TESTS = {
             "berlin": "airbnb_entire_per_km2",
             "cdmx": "airbnb_per_100_dwellings",
             "bogota": "airbnb_entire_per_km2",
+            "capetown": "airbnb_entire_per_km2",
         },
     },
     "foreign": {
@@ -148,6 +149,7 @@ AIRBNB_FILES = {
     "berlin": "berlin/airbnb_listings.csv.gz",
     "cdmx": "cdmx/airbnb_listings_2026-09-23.csv.gz",
     "bogota": "bogota/airbnb_listings.csv.gz",
+    "capetown": "capetown/airbnb_listings.csv.gz",
 }
 
 

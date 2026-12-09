@@ -123,7 +123,9 @@ TRADITIONAL_NAME_PATTERN = re.compile(
     # Berlin
     r"kneipe|gastst[äa]tte|wirtshaus|imbiss|sp[äa]ti\b|sp[äa]tkauf|konditorei|b[äa]ckerei|d[öo]ner|"
     # Paris
-    r"\bbistrot?\b|brasserie|\btabac\b|\bpmu\b|troquet|boulangerie",
+    r"\bbistrot?\b|brasserie|\btabac\b|\bpmu\b|troquet|boulangerie|"
+    # Cape Town: township tavern, spaza and tuck shops, braai (grill) places
+    r"\btavern\b|\bspaza\b|tuck ?shop|\bbraai",
     re.IGNORECASE,
 )
 

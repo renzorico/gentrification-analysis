@@ -27,7 +27,7 @@ SIMPLIFY_TOLERANCE_DEG = 0.0004  # ~40 m; invisible at page scale
 COORD_DECIMALS = 4
 
 AIRBNB = "airbnb_entire_per_km2"
-# Page order: Europe, then Latin America.
+# Page order: Europe, then Latin America, then Africa (Medellín last: it has no tests).
 CITIES = {
     "bcn": {
         "name": "Barcelona",
@@ -77,6 +77,11 @@ CITIES = {
         "file": "bogota_areas.gpkg",
         "unit": "UPZ",
         "group": None,
+    },
+    "capetown": {
+        "name": "Cape Town",
+        "file": "capetown_areas.gpkg",
+        "unit": "ward",
     },
     "medellin": {
         "name": "Medellín",

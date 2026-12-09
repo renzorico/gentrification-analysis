@@ -316,7 +316,7 @@ function drawFormula() {
   root.append(cards);
   [
     { tag: "Median", kind: "median", label: "The typical neighbourhood", value: median, note: `half of all ${fmt(scored.length)} score less, half more` },
-    { tag: "Max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.value, note: "the most matcha neighbourhood of all eight cities" },
+    { tag: "Max", kind: "max", label: placeName(leader.key, leader.feature), value: leader.value, note: "the most matcha neighbourhood of all nine cities" },
   ].forEach(row => {
     const card = document.createElement("div");
     card.className = `waffle-card ${row.kind}`;

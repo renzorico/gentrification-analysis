@@ -3,7 +3,7 @@
 Polygons come from an official GeoJSON when one is reachable (Inside Airbnb ships each
 city's official neighbourhoods; Paris uses its 80 quartiers administratifs), otherwise
 from Overture divisions (Medellin, Bogota).
-Usage: python src/download_areas.py medellin|bogota|madrid|lisbon|berlin|paris
+Usage: python src/download_areas.py medellin|bogota|madrid|lisbon|berlin|paris|capetown
 Idempotent: skips files that exist.
 """
 
@@ -67,6 +67,11 @@ for _city, _snapshot in EUROPE_SNAPSHOTS.items():
         group_field="neighbourhood_group",
         keep_group="Lisboa" if _city == "lisbon" else None,
     )
+# Cape Town: 116 municipal wards ("Ward 1".."Ward 116"); suburb labels come from Overture.
+AREA_SOURCES["capetown"] = AreaSource(
+    inside_airbnb("south-africa/wc/cape-town/2026-09-23", "data/listings.csv.gz"),
+    geojson_url=inside_airbnb("south-africa/wc/cape-town/2026-09-23", "visualisations/neighbourhoods.geojson"),
+)
 # Barcelona: barris come from Open Data BCN (download_bcn.py); only the listings here.
 AREA_SOURCES["bcn"] = AreaSource(
     inside_airbnb("spain/catalonia/barcelona/2026-09-17", "data/listings.csv.gz")
@@ -156,12 +161,47 @@ def download_airbnb(city: str, url: str) -> None:
     print(f"saved {target} ({target.stat().st_size / 1e6:.1f} MB)")
 
 
+# Cities whose official units are numbered (Cape Town wards) also get Overture suburbs,
+# used only to give each unit a readable name in src/build_areas.py.
+SUBURB_SOURCES = {"capetown": (18.30, -34.36, 19.01, -33.47)}
+# Overture "neighborhood" in Cape Town is the wards themselves; suburbs are macrohoods,
+# outlying towns (Bellville, Durbanville) are localities.
+SUBURB_SUBTYPES = ["macrohood", "locality"]
+
+
+def download_suburbs(city: str, bbox: tuple[float, float, float, float]) -> None:
+    target = RAW_DIR / city / "suburbs.parquet"
+    if target.exists():
+        print(f"skip  {target}")
+        return
+    xmin, ymin, xmax, ymax = bbox
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;")
+    con.execute("SET s3_region='us-west-2';")
+    con.execute(
+        f"""
+        COPY (
+            SELECT names.primary AS name, ST_AsWKB(geometry) AS geometry_wkb
+            FROM read_parquet('{DIVISIONS_PATH}', hive_partitioning = 1)
+            WHERE list_contains(?, subtype)
+              AND bbox.xmin > ? AND bbox.xmax < ?
+              AND bbox.ymin > ? AND bbox.ymax < ?
+        ) TO '{target}' (FORMAT PARQUET)
+        """,
+        [SUBURB_SUBTYPES, xmin, xmax, ymin, ymax],
+    )
+    count = con.execute(f"SELECT count(*) FROM '{target}'").fetchone()[0]
+    print(f"saved {target} ({count} suburbs)")
+
+
 def main(city: str) -> None:
     source = AREA_SOURCES[city]
     (RAW_DIR / city).mkdir(parents=True, exist_ok=True)
     download_areas(city, source)
     if source.airbnb_url:
         download_airbnb(city, source.airbnb_url)
+    if city in SUBURB_SOURCES:
+        download_suburbs(city, SUBURB_SOURCES[city])
 
 
 if __name__ == "__main__":

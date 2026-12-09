@@ -1,6 +1,6 @@
 # gentrification-analysis
 
-Social data analysis: does the density of "trend" amenities (specialty coffee, matcha, pilates, organic shops, brunch) relative to traditional ones track the share of foreign/wealthy residents in a neighbourhood? Cities: Barcelona, Madrid, Lisbon, Paris, Berlin, Mexico City, Bogotá, Medellín (descriptive only).
+Social data analysis: does the density of "trend" amenities (specialty coffee, matcha, pilates, organic shops, brunch) relative to traditional ones track the share of foreign/wealthy residents in a neighbourhood? Cities: Barcelona, Madrid, Lisbon, Paris, Berlin, Mexico City, Bogotá, Cape Town, Medellín (descriptive only).
 
 ## Setup
 ```bash
@@ -26,6 +26,10 @@ python src/download_areas.py bogota && python src/download_pois.py bogota
 python src/build_areas.py medellin && python src/analyze.py medellin
 python src/build_areas.py bogota && python src/analyze.py bogota
 
+# Cape Town: Inside Airbnb wards + Overture suburb names
+python src/download_areas.py capetown && python src/download_pois.py capetown
+python src/build_areas.py capetown && python src/analyze.py capetown
+
 # Madrid / Lisbon / Paris / Berlin: official neighbourhoods + Inside Airbnb
 for c in madrid lisbon paris berlin; do
   python src/download_areas.py $c && python src/download_pois.py $c
@@ -48,6 +52,12 @@ for c in madrid berlin paris; do python src/build_areas.py $c && python src/anal
 - The census has no foreign-born counts below municipality level, so "wealthy outsiders" are proxied by entire-home Airbnb density (2026) and affluence (schooling, car, internet, computer; census 2020).
 - Unit: 1.5 km grid cells (no open colonia layer was reachable); AGEBs assigned to cells by representative point. Cells need >= 30 classified places and >= 2,000 residents.
 - Centre: Angel de la Independencia (Reforma / Roma / Condesa business core).
+
+### Cape Town
+- Units: the 116 municipal wards (Inside Airbnb, snapshot 2026-09-23). Each ward is named after the Overture suburb (macrohood or locality) that overlaps it best; a ward inside a suburb that already names another ward reads "Bellville (Ward 9)"; wards with no Overture suburb keep their number.
+- 47 of 116 wards have 30+ classified places. Overture lists few places in the townships and Cape Flats, so most of those wards are left out: the Cape Town results describe the formal city, not the whole metro.
+- Extra traditional name keywords: tavern, spaza, tuck shop, braai (they changed other cities' counts by at most 5 places).
+- No resident data by ward was reachable, so Cape Town is tested on entire-home Airbnbs per km2 only. Centre: Greenmarket Square.
 
 ### Bogotá and Medellín
 - Units: Overture divisions. Bogotá = 109 UPZs; Medellín = 16 comunas (Overture's Comuna 8 / Villa Hermosa polygon is wrong and tiny).
